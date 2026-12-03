@@ -155,21 +155,20 @@ dJS_binom <- nimble::nimbleFunction(
 #' @export
 #' @rdname dJS
 rJS_binom <- nimble::nimbleFunction(
-  run = function(n = integer(),    ## Observed capture (state) history
+  run = function(n = integer(),
                  init = double(1),
                  prob = double(2),
                  size = double(1),
                  probTrans = double(3),
-                 pstar = double(default=0),
-                 weight = double(default=1),
-                 len = integer()
-  ) {
+                 pstar = double(default = 0),
+                 weight = double(default = 1),
+                 len = integer()) {
     ind <- 0
     b <- 0
-    while(b==0){
-      x <- rhmm_binom(n=1, init, prob, size, probTrans, len)
-      ind <- ind+1
-      if(all(x>0) | ind>10000) b=1
+    while (b == 0) {
+      x <- rhmm_binom(n = 1, init, prob, size, probTrans, len)
+      ind <- ind + 1
+      if (sum(x) > 0 | ind > 10000) b <- 1
     }
     returnType(double(1))
     return(x)
@@ -221,20 +220,19 @@ dJS_pois <- nimble::nimbleFunction(
 #' @export
 #' @rdname dJS
 rJS_pois <- nimble::nimbleFunction(
-  run = function(n = integer(),    ## Observed capture (state) history
+  run = function(n = integer(),
                  init = double(1),
                  rate = double(2),
                  probTrans = double(3),
-                 pstar = double(default=0),
-                 weight = double(default=1),
-                 len = integer()
-  ) {
+                 pstar = double(default = 0),
+                 weight = double(default = 1),
+                 len = integer()) {
     ind <- 0
     b <- 0
-    while(b==0){
-      x <- rhmm_pois(n=1, init, rate, probTrans, len)
-      ind <- ind+1
-      if(all(x>0) | ind>10000) b=1
+    while (b == 0) {
+      x <- rhmm_pois(n = 1, init, rate, probTrans, len)
+      ind <- ind + 1
+      if (sum(x) > 0 | ind > 10000) b <- 1
     }
     returnType(double(1))
     return(x)

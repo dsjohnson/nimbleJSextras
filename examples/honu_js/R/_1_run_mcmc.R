@@ -24,7 +24,7 @@ K <- ncol(honu_ch)
 n <- nrow(honu_ch)
 m <- 5 # number of breeding return time parameters
 
-nu <- 2.5
+nu <- 1.5
 knots <- make_padded_knots(1:K, n_interior = 10, nu = nu)$knots
 B <-  matern_basis(1:K, knots, nu=nu)
 

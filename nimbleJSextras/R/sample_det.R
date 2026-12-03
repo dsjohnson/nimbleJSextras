@@ -197,60 +197,55 @@ sample_det_mark <- nimble::nimbleFunction(
   run = function(x = double(1),         # Observation sequence
                  mark = double(1),
                  init = double(1),        # Initial state probabilities
-                 prob = double(2),     # Emission probabilities
+                 prob = double(2),        # Emission probabilities
                  probTrans = double(3),   # Transition probabilities
                  knots = double(1),
-                 sigma_knot = double()
-  ) {
-    returnType(double(1))  # Return sampled state sequence
-    # Dimensions
+                 sigma_knot = double()) {
     J <- length(knots)
-    n_states <- J+2
-    K <- length(x)  # Ensure len matches obs length
-    # Forward probabilities
-    alpha <- matrix(0, nrow=K, ncol=n_states)
-    sampled_states <- numeric(K)  # To store sampled states
+    n_states <- J + 2
+    K <- length(x)
+
+    alpha <- matrix(0, nrow = K, ncol = n_states)
+    sampled_states <- numeric(K)
     dm <- nimNumeric(value = 1.0, length = n_states)
     pt <- nimNumeric(value = 0.0, length = n_states)
+    Pdiag <- nimNumeric(value = 0.0, length = n_states)
+
     # ---- Forward Pass ----
-    ### Observation distribution -----------
-    if(!is.na(mark[1])){
-      dm[2:(J+1)] <- dnorm(mark[1], mean=knots, sd=sigma_knot, log=FALSE)
-    } else {
-      dm[2:(J+1)] <- 1.0
-    }
-    pt[2:(J+1)] <- prob[1,]
-    Pdiag <- (1-x[1])*(1-pt) + x[1]*pt*dm
-    ### ------------------------------------
-    alpha[1, ] <- init * Pdiag
-    alpha[1, ] <- alpha[1, ] / sum(alpha[1, ])
     for (t in 1:K) {
-      ### Observation distribution -----------
-      if(!is.na(mark[t])){
-        dm[2:(J+1)] <- dnorm(mark[t], mean=knots, sd=sigma_knot, log=FALSE)
+      if (!is.na(mark[t])) {
+        dm[2:(J + 1)] <- dnorm(mark[t], mean = knots, sd = sigma_knot, log = FALSE)
       } else {
-        dm[2:(J+1)] <- 1.0
+        dm[2:(J + 1)] <- 1.0
       }
-      pt[2:(J+1)] <- prob[t,]
-      Pdiag <- (1-x[t])*(1-pt) + x[t]*pt*dm
-      ### ------------------------------------
-      if(t==1){
+      pt[2:(J + 1)] <- prob[t, ]
+      Pdiag <- (1 - x[t]) * (1 - pt) + x[t] * pt * dm
+
+      if (t == 1) {
         alpha[t, ] <- init * Pdiag
-      } else{
-        alpha[t, ] <- (alpha[t-1, ] %*% probTrans[, ,t-1]) * Pdiag
+      } else {
+        alpha[t, ] <- (alpha[t - 1, ] %*% probTrans[, , t - 1]) * Pdiag
       }
-      alpha[t, ] <- alpha[t, ] / sum(alpha[t, ])
+
+      sum_alpha <- sum(alpha[t, ])
+      if (sum_alpha > 0.0) {
+        alpha[t, ] <- alpha[t, ] / sum_alpha
+      }
     }
+
     # ---- Backward Sampling ----
-    sampled_states[K] <- rcat(1, alpha[K, ])  # Sample final state
-    for (t in 1:(K-1)) {
-      rev_t <- K-t # rev_t goes from K-1 to 1
-      # Compute conditional probabilities
-      back_probs <- probTrans[, sampled_states[rev_t+1], rev_t] * alpha[rev_t, ]
-      back_probs <- back_probs / sum(back_probs)
-      # Sample state directly
+    sampled_states[K] <- rcat(1, alpha[K, ])
+    for (t in 1:(K - 1)) {
+      rev_t <- K - t
+      back_probs <- probTrans[, sampled_states[rev_t + 1], rev_t] * alpha[rev_t, ]
+      sum_back <- sum(back_probs)
+      if (sum_back > 0.0) {
+        back_probs <- back_probs / sum_back
+      }
       sampled_states[rev_t] <- rcat(1, back_probs)
     }
+
+    returnType(double(1))
     return(sampled_states)
   }
 )

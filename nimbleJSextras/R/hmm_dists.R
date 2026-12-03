@@ -33,60 +33,52 @@
 #' -----------------------------------------------------------------------------
 #' Binomial emission HMM distribution
 #' -----------------------------------------------------------------------------
-
 #' @import nimble
+#' @importFrom stats dbinom
 #' @export
+#' @rdname dhmm_js
 dhmm_binom <- nimbleFunction(
-  run = function(x = double(1), ## Observed capture (state) history
+  run = function(x = double(1),          ## Observed capture (state) history
                  init = double(1),
                  prob = double(2),
                  size = double(1),
                  probTrans = double(3),
-                 len = integer(default=0), ## length of x
-                 log = integer(default = 0)) {
-    returnType(double())
+                 len = integer(0, default = 0),
+                 log = integer(0, default = 0)) {
+    returnType(double(0))
     logL <- 0.0
     K <- length(x)
-    J <- dim(prob)[2]
-    n_states <- dim(probTrans)[1]
-    alpha <- init
+    n_states <- length(init)
+
+    alpha <- nimNumeric(value = 0.0, length = n_states)
+    for (k in 1:n_states) {
+      alpha[k] <- init[k]
+    }
     Pdiag <- nimNumeric(value = 0.0, length = n_states)
 
     for (t in 1:K) {
       xt <- x[t]
       Rt <- size[t]
-      # if (xt == 0) {
-      #   Pdiag[1] <- 1.0
-      #   Pdiag[n_states] <- 1.0
-      # } else {
-      #   Pdiag[1] <- 0.0
-      #   Pdiag[n_states] <- 0.0
-      # }
-      # ln_binom_coef <- 0.0
-      # if (xt > 0 & xt < Rt) {
-      #   ln_binom_coef <- lgamma(Rt + 1.0) - lgamma(xt + 1.0) - lgamma(Rt - xt + 1.0)
-      # } else{
-      #   ln_binom_coef <- 0.0
-      # }
       for (k in 1:n_states) {
-        # p_jt <- prob[t, j]
-        # ln_dens <- ln_binom_coef + xt * log(p_jt) + (Rt - xt) * log(1.0 - p_jt)
-        if(k==1 | k==n_states){
-          Pdiag[k] <-  dbinom(xt, Rt, 0.0, log=FALSE)
+        if (k == 1 | k == n_states) {
+          Pdiag[k] <- dbinom(xt, Rt, 0.0, log = FALSE)
         } else {
-          Pdiag[k] <-  dbinom(xt, Rt, prob[t,k-1], log=FALSE)
+          Pdiag[k] <- dbinom(xt, Rt, prob[t, k - 1], log = FALSE)
         }
       }
+
       alphaP <- alpha * Pdiag
       sum_alphaP <- sum(alphaP)
 
-      if (sum_alphaP == 0.0) {
+      if (sum_alphaP <= 0.0) {
         if (log) return(-Inf)
         return(0.0)
       }
 
       logL <- logL + log(sum_alphaP)
-      if (t < K) alpha <- ((alphaP %*% probTrans[, , t]) /  sum_alphaP)[1, ]
+      if (t < K) {
+        alpha <- ((alphaP %*% probTrans[, , t]) / sum_alphaP)[1, ]
+      }
     }
 
     if (log) return(logL)
@@ -127,33 +119,45 @@ rhmm_binom <- nimbleFunction(
 #' -----------------------------------------------------------------------------
 
 #' @import nimble
+#' @importFrom stats dpois
 #' @export
 #' @rdname dhmm_js
 dhmm_pois <- nimbleFunction(
-  run = function(x = double(1), ## Observed capture (state) history
+  run = function(x = double(1),          ## Observed capture (state) history
                  init = double(1),
                  rate = double(2),
                  probTrans = double(3),
-                 len = integer(default=0),## length of x (needed as a separate param for rDHMMo_binom)
-                 log = integer(default = 0)) {
-    returnType(double())
-    pi <- init # State probabilities at time t=1
-    logL <- 0
+                 len = integer(0, default = 0),
+                 log = integer(0, default = 0)) {
+    returnType(double(0))
+    logL <- 0.0
     K <- length(x)
     J <- dim(rate)[2]
-    n_states <- J+2
-    alpha <- init
+    n_states <- J + 2
+
+    alpha <- nimNumeric(value = 0.0, length = n_states)
+    for (k in 1:n_states) {
+      alpha[k] <- init[k]
+    }
     lambda <- nimNumeric(value = 0.0, length = n_states)
+
     for (t in 1:K) {
-      ### Observation distribution -----------
-      lambda[2:(J+1)] <- rate[t,]
-      Pdiag <- dpois(x[t], lambda, log=0)
-      ### ------------------------------------
+      lambda[2:(J + 1)] <- rate[t, ]
+      Pdiag <- dpois(x[t], lambda, log = FALSE)
       Zpi <- Pdiag * alpha
       sumZpi <- sum(Zpi)
+
+      if (sumZpi <= 0.0) {
+        if (log) return(-Inf)
+        return(0.0)
+      }
+
       logL <- logL + log(sumZpi)
-      if (t < K) alpha <- ((Zpi %*% probTrans[,,t]) / sumZpi)[1, ]
+      if (t < K) {
+        alpha <- ((Zpi %*% probTrans[, , t]) / sumZpi)[1, ]
+      }
     }
+
     if (log) return(logL)
     return(exp(logL))
   }
@@ -211,6 +215,7 @@ dhmm_mark <- nimbleFunction(
     len <- length(x)
     alpha <- init
     dm <- nimNumeric(value = 1.0, length = n_states)
+    pt <- nimNumeric(value = 0.0, length = n_states)
     Pdiag <- nimNumeric(value = 0.0, length = n_states)
     for (t in 1:len) {
       for(k in 1:n_states){
