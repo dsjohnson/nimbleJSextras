@@ -1,38 +1,36 @@
-#' Hidden Markov Model Distributions for Binomial, Poisson, and Marked Capture Histories
+#' Hidden Markov Model Distributions for Binomial and Poisson Capture Histories
 #'
-#' Density and random generation functions for Hidden Markov Model (HMM) distributions
-#' with binomial, Poisson, or marked continuous observation distributions.
+#' Density and random generation functions for Hidden Markov Model (HMM)
+#' distributions with binomial or Poisson observation distributions.
 #'
-#' @aliases dhmm_binom dhmm_pois rhmm_binom rhmm_pois dhmm_mark rhmm_mark
 #' @name dhmm_js
+#' @aliases dhmm_binom rhmm_binom dhmm_pois rhmm_pois
 #'
-#' @param x Vector of observed counts or capture status for an individual across time (length `K`).
-#' @param n Number of random draws, each returning a vector of length `len`.
-#'   Currently only `n = 1` is supported.
-#' @param init Vector of initial state probabilities at time `t = 1` of length `J+2`
-#'   (where `J` is the number of intermediate active states, plus 1 initial unentered and 1 final exited state).
-#' @param prob 2D array (`K x J`) containing detection probabilities for each
-#'   intermediate/active state `J` at time `t`.
-#' @param rate 2D array (`K x J`) containing Poisson detection rates for each
-#'   intermediate/active state `J` at time `t`.
-#' @param mark Vector of continuous observations/marks across time (length `K`).
-#' @param knots Vector of knot locations/means corresponding to each intermediate state `J` (length `J`).
-#' @param sigma_knot Standard deviation for the normal distribution around the knot locations.
-#' @param size Vector of sizes (number of trials) for the binomial observation at each time (length `K`).
-#' @param probTrans Time-dependent 3D array of system state transition probabilities
-#'   with dimensions `(J+2) x (J+2) x K` (where `J+2` is the total number of system states and `K` is number of occasions).
-#'   `probTrans[r, s, t]` is the probability of transitioning from state `r` at time `t` to state `s` at time `t+1`.
-#' @param len Length of sequence `x` (`K`).
-#' @param log Logical; if `TRUE`, log-probabilities/densities are returned.
+#' @param x Numeric vector of observed counts or capture status for an
+#'   individual across time (length \code{K}).
+#' @param n Integer number of random draws, each returning a vector of length
+#'   \code{len}. Currently only \code{n = 1} is supported.
+#' @param init Numeric vector of initial state probabilities at occasion
+#'   \code{t = 1} of length \code{J + 2} (where \code{J} is the number of
+#'   intermediate active states, plus 1 pre-entry state and 1 post-exit state).
+#' @param prob A \code{K x J} matrix of detection probabilities for each active
+#'   state \code{1, ..., J} at occasion \code{t}.
+#' @param rate A \code{K x J} matrix of Poisson detection rates for each active
+#'   state \code{1, ..., J} at occasion \code{t}.
+#' @param size Numeric vector of length \code{K} giving the number of trials
+#'   (secondary occasions) for the binomial observation at each occasion.
+#' @param probTrans Time-dependent 3D array of state transition probabilities of
+#'   dimensions \code{(J + 2) x (J + 2) x (K - 1)} (or \code{K}), where
+#'   \code{probTrans[r, s, t]} is the probability of transitioning from state
+#'   \code{r} at occasion \code{t} to state \code{s} at occasion \code{t + 1}.
+#' @param len Integer length of sequence \code{x} (\code{K}).
+#' @param log Integer/logical; if \code{1} (\code{TRUE}), log-density is returned.
 #'
 #' @return
-#' For `dhmm_*`, the likelihood (or log-likelihood if `log = TRUE`) evaluated as a numeric scalar.
-#' For `rhmm_*`, a numeric vector of generated values of length `len`.
-#' Note that `rhmm_mark` currently returns a zero vector placeholder.
+#' For \code{dhmm_*}, a numeric scalar giving the likelihood (or log-likelihood
+#' when \code{log = 1}). For \code{rhmm_*}, a numeric vector of simulated
+#' observations of length \code{len}.
 #'
-#' -----------------------------------------------------------------------------
-#' Binomial emission HMM distribution
-#' -----------------------------------------------------------------------------
 #' @import nimble
 #' @importFrom stats dbinom
 #' @export
@@ -114,9 +112,9 @@ rhmm_binom <- nimbleFunction(
   }
 )
 
-#' -----------------------------------------------------------------------------
-#' Poisson emission HMM distribution
-#' -----------------------------------------------------------------------------
+# -----------------------------------------------------------------------------
+# Poisson emission HMM distribution
+# -----------------------------------------------------------------------------
 
 #' @import nimble
 #' @importFrom stats dpois
@@ -186,75 +184,6 @@ rhmm_pois <- nimbleFunction(
       x[t] <- rpois(1,lambda)
       if(t<len) state <- rcat(1,probTrans[state,,t])
     }
-    return(x)
-  }
-)
-
-#' -----------------------------------------------------------------------------
-#' Marked (Bernoulli/Gaussian) emission HMM distribution
-#' -----------------------------------------------------------------------------
-
-#' @import nimble
-#' @importFrom stats dnorm
-#' @export
-#' @rdname dhmm_js
-dhmm_mark <- nimbleFunction(
-  run = function(x = double(1), ## Observed capture (state) history
-                 mark = double(1), # mark vector -- can extend to 2d later
-                 init = double(1),
-                 prob = double(2),
-                 probTrans = double(3),
-                 knots = double(1),
-                 sigma_knot = double(),
-                 len = integer(default=0),## length of x (needed as a separate param for rDHMMo_binom)
-                 log = integer(default = 0)) {
-    returnType(double())
-    J <- length(knots)
-    n_states <- J + 2
-    logL <- 0
-    len <- length(x)
-    alpha <- init
-    dm <- nimNumeric(value = 1.0, length = n_states)
-    pt <- nimNumeric(value = 0.0, length = n_states)
-    Pdiag <- nimNumeric(value = 0.0, length = n_states)
-    for (t in 1:len) {
-      for(k in 1:n_states){
-        if(k==1 | k==n_states){
-          Pdiag[k] <- 1-x[t]
-        } else{
-          if(!is.na(mark[t])){
-            dm[2:(J+1)] <- dnorm(mark[t], mean=knots, sd=sigma_knot, log=FALSE)
-          } else {
-            dm[2:(J+1)] <- 1.0
-          }
-          pt[2:(J+1)] <- prob[t,]
-          Pdiag <- (1-x[t])*(1-pt) + x[t]*pt*dm
-        }
-      }
-      ### ------------------------------------
-      alphaP <- Pdiag * alpha
-      sum_alphaP <- sum(alphaP)
-      logL <- logL + log(sum_alphaP)
-      if (t < len) alpha <- ((alphaP %*% probTrans[,,t]) / sum_alphaP)[1, ]
-    }
-    if (log) return(logL)
-    return(exp(logL))
-  }
-)
-
-#' @import nimble
-#' @export
-#' @rdname dhmm_js
-rhmm_mark <- nimbleFunction(
-  run = function(n = integer(),
-                 mark = double(1),
-                 init = double(1),
-                 prob = double(2),
-                 probTrans = double(3),
-                 len = integer(0, default=0)
-  ) {
-    returnType(double(1))
-    x <- numeric(len)
     return(x)
   }
 )

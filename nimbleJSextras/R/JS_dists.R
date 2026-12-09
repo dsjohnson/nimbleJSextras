@@ -1,48 +1,86 @@
-#' Jolly-Seber distributions For nimble models
+#' Jolly-Seber Distributions for NIMBLE Models
 #'
-#' \code{dJS_ms} provides multistate Jolly-Seber (JS) distributions, \code{dJS_binom} provides binomial JS
-#' distributions for standard JS and robust design JS models. \code{dJS_pois} provides JS distributions
-#' for Poisson robust design, i.e., continuous-time secondary occasions. \code{pstar_**} functions
-#' calculate the overall probability of detection and are necessary for the JS model distributions.
+#' \code{dJS_ms} provides multistate Jolly-Seber (JS) distributions,
+#' \code{dJS_binom} provides binomial JS distributions for standard JS and
+#' robust design JS models, \code{dJS_pois} provides JS distributions for
+#' Poisson robust design (e.g., continuous-time secondary occasions), and
+#' \code{dJS_mark_fast} provides a vectorized banded-sparse conditional JS
+#' likelihood for capture histories with continuous time-varying marks.
+#' The \code{pstar_*} functions calculate the overall probability of detection
+#' across the study period required by the conditional JS distributions.
 #'
-#' @aliases dJS_ms dJS_binom dJS_pois dJS_mark rJS_ms rJS_binom rJS_pois rJS_mark pstar_ms pstar_binom pstar_pois pstar_mark
 #' @name dJS
+#' @aliases dJS_ms rJS_ms pstar_ms dJS_binom rJS_binom pstar_binom dJS_pois rJS_pois pstar_pois dJS_mark_fast rJS_mark_fast pstar_mark_fast
 #'
-#' @param x Vector of individual capture history (length `K`).
-#' @param init Vector of initial state probabilities at time `t = 1` of length `J+2`
-#'   (where `J` is the number of intermediate active states, plus 1 initial unentered and 1 final exited state).
-#' @param probObs Time-dependent 3D array of observation probabilities. First
-#' two dimensions of `probObs` are of size (number of possible system states)
-#' `x` (number of possible observation classes) and the third dimension is the
-#' number of occasions. `probObs[i, j, t]` is the probability that an individual
-#' in the `i`th latent state is recorded as being in the `j`th detection state at
-#' time `t`.
-#' @param probTrans Time-dependent 3D array of system state transition probabilities
-#'   with dimensions `(J+2) x (J+2) x K` (where `J+2` is the total number of system states and `K` is number of occasions).
-#'   `probTrans[r, s, t]` is the probability of transitioning from state `r` at time `t` to state `s` at time `t+1`.
-#' @param pstar Overall probability of detection. Calculated using the `pstar_**`
-#' functions in nimble model code.
-#' @param weight The number of times the capture history occurs in the full data
-#' set of capture histories. Default is 1.
-#' @param len Length of sequence `x` (`K`).
-#' @param log Logical; if `TRUE`, log-probabilities/densities are returned.
-#' @param n Number of random draws, each returning a vector of length `len`.
-#' Currently only `n = 1` is supported, but the argument exists for
-#' standardization of `rJS_**` functions.
-#' @param prob For `dJS_binom`, a 2D array (`K x J`) containing detection probabilities
-#' for each intermediate/active state `J` at time `t`.
-#' @param size Vector of the number of secondary occasions for each primary
-#' occasion in a robust design (length `K`).
-#' @param rate 2D array (`K x J`) containing Poisson detection rates for each
-#' intermediate/active state `J` at time `t`.
-#' @param mark Vector of continuous observations/marks across time (length `K`).
-#' @param knots Vector of knot locations/means corresponding to each intermediate state `J` (length `J`).
-#' @param sigma_knot Standard deviation around knot locations.
+#' @param x For \code{dJS_ms}, \code{dJS_binom}, and \code{dJS_pois}, a numeric
+#'   vector of an individual capture history of length \code{K}. For
+#'   \code{dJS_mark_fast}, an \code{n_obs x K} binary capture-history matrix
+#'   (\code{1} = captured, \code{0} = not captured) for all observed individuals.
+#' @param init Numeric vector of initial state probabilities at occasion
+#'   \code{t = 1} of length \code{J + 2} (where \code{J} is the number of
+#'   intermediate active states, plus 1 pre-entry state and 1 post-exit state).
+#' @param probObs Time-dependent 3D array of observation probabilities of
+#'   dimensions \code{(J + 2) x O x K}, where \code{probObs[s, o, t]} is the
+#'   probability that an individual in latent state \code{s} is recorded in
+#'   observation class \code{o} at occasion \code{t}.
+#' @param probTrans Time-dependent 3D array of state transition probabilities of
+#'   dimensions \code{(J + 2) x (J + 2) x (K - 1)} (or \code{K}), where
+#'   \code{probTrans[r, s, t]} is the probability of transitioning from state
+#'   \code{r} at occasion \code{t} to state \code{s} at occasion \code{t + 1}.
+#' @param pstar Numeric scalar giving the overall probability of being detected
+#'   at least once during the study, computed via the corresponding
+#'   \code{pstar_*} function.
+#' @param weight Numeric scalar giving the multiplicity (frequency) of a unique
+#'   capture history in the full dataset. Default is \code{1}.
+#' @param len Integer length of capture history \code{x} (\code{K}).
+#' @param log Integer/logical; if \code{1} (\code{TRUE}), log-density is returned.
+#' @param n Integer number of random draws for \code{rJS_*} functions (currently
+#'   only \code{n = 1} is supported, included for NIMBLE distribution
+#'   registration).
+#' @param prob A \code{K x J} matrix of detection probabilities for each active
+#'   state \code{1, ..., J} at occasion \code{t} (used in \code{dJS_binom},
+#'   \code{rJS_binom}, \code{pstar_binom}, \code{dJS_mark_fast},
+#'   \code{rJS_mark_fast}, and \code{pstar_mark_fast}).
+#' @param size Numeric vector of length \code{K} giving the number of secondary
+#'   occasions (binomial trials) for each primary occasion.
+#' @param rate A \code{K x J} matrix of Poisson detection rates for each active
+#'   state \code{1, ..., J} at occasion \code{t}.
+#' @param xi Numeric vector of length \code{K} giving unconditional occasion
+#'   entry probabilities (typically summing to 1 across occasions \code{1:K}).
+#' @param alpha A \code{K x J} matrix of entry state distributions, where
+#'   \code{alpha[t, j]} is the conditional probability of entering into active
+#'   state \code{j} given entry at occasion \code{t}.
+#' @param phi A \code{(K - 1) x J} matrix of survival/retention probabilities,
+#'   where \code{phi[t, r]} is the probability of remaining active from occasion
+#'   \code{t} to \code{t + 1} given state \code{r} at occasion \code{t}.
+#' @param Psi A \code{J x J x (K - 1)} array of active-state transition
+#'   probabilities conditional on survival, where \code{Psi[r, j, t]} is the
+#'   probability of transitioning from active state \code{r} at occasion \code{t}
+#'   to active state \code{j} at occasion \code{t + 1}.
+#' @param emit_band An \code{n_obs x K x W} array of precomputed banded mark
+#'   emission densities on capture occasions (from \code{prep_mark_bands}).
+#' @param j_lo An \code{n_obs x K} matrix of lower active-state indices
+#'   (\code{1..J}) for each individual's non-zero emission band at occasion
+#'   \code{t}.
+#' @param j_hi An \code{n_obs x K} matrix of upper active-state indices
+#'   (\code{1..J}) for each individual's non-zero emission band at occasion
+#'   \code{t}.
+#' @param first_cap Numeric/integer vector of length \code{n_obs} giving each
+#'   observed individual's first capture occasion (\code{1..K}).
+#' @param last_cap Numeric/integer vector of length \code{n_obs} giving each
+#'   observed individual's last capture occasion (\code{1..K}).
 #'
 #' @return
-#' For `dJS_*`, the likelihood (or log-likelihood if `log = TRUE`) evaluated as a numeric scalar.
-#' For `rJS_*`, a numeric vector of generated capture histories of length `len`.
-#' For `pstar_*`, a numeric scalar representing the overall detection probability.
+#' \itemize{
+#'   \item \code{dJS_*}: Numeric scalar giving the conditional likelihood (or
+#'     log-likelihood when \code{log = 1}).
+#'   \item \code{rJS_ms}, \code{rJS_binom}, \code{rJS_pois}: Numeric vector of
+#'     simulated capture history of length \code{len}. \code{rJS_mark_fast}
+#'     returns an \code{n_obs x K} zero matrix placeholder for NIMBLE
+#'     registration.
+#'   \item \code{pstar_*}: Numeric scalar giving the overall probability of
+#'     detection across occasions \code{1:K}.
+#' }
 #'
 #' @import nimble nimbleEcology
 #' @export
@@ -125,9 +163,9 @@ pstar_ms <- nimble::nimbleFunction(
 # )
 
 
-#' -----------------------------------------------------------------------------
-#' Binomial addition
-#' -----------------------------------------------------------------------------
+# -----------------------------------------------------------------------------
+# Binomial addition
+# -----------------------------------------------------------------------------
 
 #' @import nimble
 #' @export
@@ -191,9 +229,9 @@ pstar_binom <- nimble::nimbleFunction(
   }
 )
 
-#' -----------------------------------------------------------------------------
-#' Poisson observations
-#' -----------------------------------------------------------------------------
+# -----------------------------------------------------------------------------
+# Poisson observations
+# -----------------------------------------------------------------------------
 
 #' @import nimble
 #' @export
@@ -254,28 +292,181 @@ pstar_pois <- nimble::nimbleFunction(
   }
 )
 
-#' -----------------------------------------------------------------------------
-#' Bernoulli/Gaussian mark addition
-#' -----------------------------------------------------------------------------
+# -----------------------------------------------------------------------------
+# Bernoulli/Gaussian mark addition
+# -----------------------------------------------------------------------------
 
 #' @import nimble
 #' @export
 #' @rdname dJS
-dJS_mark <- nimble::nimbleFunction(
-  run = function(x = double(1), ## Observed capture (state) history
-                 mark = double(1), # mark vector -- can extend to 2d later
-                 init = double(1),
-                 prob = double(2),
-                 probTrans = double(3),
-                 pstar = double(),
-                 knots = double(1),
-                 sigma_knot = double(),
-                 len = integer(default=0),## length of x (needed as a separate param for rDHMMo_binom)
-                 log = integer(default = 0)) {
+dJS_mark_fast <- nimble::nimbleFunction(
+  run = function(x = double(2),          # n_obs x K
+                 xi = double(1),         # length K
+                 alpha = double(2),      # K x J
+                 phi = double(2),        # (K - 1) x J
+                 Psi = double(3),        # J x J x (K - 1)
+                 prob = double(2),       # K x J
+                 pstar = double(0),
+                 emit_band = double(3),  # n_obs x K x W
+                 j_lo = double(2),       # n_obs x K
+                 j_hi = double(2),       # n_obs x K
+                 first_cap = double(1),  # length n_obs
+                 last_cap = double(1),   # length n_obs
+                 log = integer(0, default = 0)) {
     returnType(double(0))
-    K <- length(x)
-    du <- dhmm_mark(x, mark, init, prob, probTrans, knots, sigma_knot, K, 1)
-    logL <- du - log(pstar)
+    n_obs <- dim(x)[1]
+    K     <- dim(x)[2]
+    J     <- dim(alpha)[2]
+    n_int <- dim(Psi)[3]
+
+    if (pstar <= 0.0) {
+      if (log) return(-Inf)
+      return(0.0)
+    }
+
+    # 1. Precompute Q[r, j, t] = phi[t, r] * Psi[r, j, t] once per evaluation
+    Q <- nimArray(0.0, dim = c(J, J, n_int))
+    if (K >= 2) {
+      for (t in 1:(K - 1)) {
+        for (r in 1:J) {
+          for (j in 1:J) {
+            Q[r, j, t] <- phi[t, r] * Psi[r, j, t]
+          }
+        }
+      }
+    }
+
+    # 2. Shared pre-first-capture forward table u_act[1:K, 1:J]
+    u_act <- nimMatrix(0.0, nrow = K, ncol = J)
+    s_act <- nimNumeric(length = J, value = 0.0)
+    for (j in 1:J) {
+      u_act[1, j] <- xi[1] * alpha[1, j]
+    }
+    if (K >= 2) {
+      for (t in 1:(K - 1)) {
+        for (r in 1:J) {
+          s_act[r] <- (1.0 - prob[t, r]) * u_act[t, r]
+        }
+        for (j in 1:J) {
+          acc <- 0.0
+          for (r in 1:J) {
+            acc <- acc + s_act[r] * Q[r, j, t]
+          }
+          u_act[t + 1, j] <- xi[t + 1] * alpha[t + 1, j] + acc
+        }
+      }
+    }
+
+    # 3. Shared post-last-capture backward table v_act[1:K, 1:J]
+    v_act <- nimMatrix(1.0, nrow = K, ncol = J)
+    tmp   <- nimNumeric(length = J, value = 0.0)
+    if (K >= 2) {
+      for (step in 1:(K - 1)) {
+        t <- K - step
+        for (j in 1:J) {
+          tmp[j] <- (1.0 - prob[t + 1, j]) * v_act[t + 1, j]
+        }
+        for (r in 1:J) {
+          acc <- 0.0
+          for (j in 1:J) {
+            acc <- acc + Q[r, j, t] * tmp[j]
+          }
+          v_act[t, r] <- (1.0 - phi[t, r]) + acc
+        }
+      }
+    }
+
+    # 4. Banded sparse forward pass over first_cap[i] .. last_cap[i]
+    f_curr <- nimNumeric(length = J, value = 0.0)
+    f_next <- nimNumeric(length = J, value = 0.0)
+    logL   <- -n_obs * log(pstar)
+
+    for (i in 1:n_obs) {
+      fc    <- first_cap[i]
+      lc    <- last_cap[i]
+      r_lo  <- j_lo[i, fc]
+      r_hi  <- j_hi[i, fc]
+      sc    <- 0.0
+      b_idx <- 1
+
+      for (j in r_lo:r_hi) {
+        val <- u_act[fc, j] * prob[fc, j] * emit_band[i, fc, b_idx]
+        f_curr[j] <- val
+        sc <- sc + val
+        b_idx <- b_idx + 1
+      }
+      if (sc <= 0.0) {
+        if (log) return(-Inf)
+        return(0.0)
+      }
+      logL <- logL + log(sc)
+      for (j in r_lo:r_hi) {
+        f_curr[j] <- f_curr[j] / sc
+      }
+
+      if (lc > fc) {
+        for (t in (fc + 1):lc) {
+          if (x[i, t] == 1.0) {
+            c_lo  <- j_lo[i, t]
+            c_hi  <- j_hi[i, t]
+            sc    <- 0.0
+            b_idx <- 1
+            for (j in c_lo:c_hi) {
+              acc <- 0.0
+              for (r in r_lo:r_hi) {
+                acc <- acc + f_curr[r] * Q[r, j, t - 1]
+              }
+              val <- acc * prob[t, j] * emit_band[i, t, b_idx]
+              f_next[j] <- val
+              sc <- sc + val
+              b_idx <- b_idx + 1
+            }
+            if (sc <= 0.0) {
+              if (log) return(-Inf)
+              return(0.0)
+            }
+            logL <- logL + log(sc)
+            for (j in c_lo:c_hi) {
+              f_curr[j] <- f_next[j] / sc
+            }
+            r_lo <- c_lo
+            r_hi <- c_hi
+          } else {
+            sc <- 0.0
+            for (j in 1:J) {
+              acc <- 0.0
+              for (r in r_lo:r_hi) {
+                acc <- acc + f_curr[r] * Q[r, j, t - 1]
+              }
+              val <- acc * (1.0 - prob[t, j])
+              f_next[j] <- val
+              sc <- sc + val
+            }
+            if (sc <= 0.0) {
+              if (log) return(-Inf)
+              return(0.0)
+            }
+            logL <- logL + log(sc)
+            for (j in 1:J) {
+              f_curr[j] <- f_next[j] / sc
+            }
+            r_lo <- 1
+            r_hi <- J
+          }
+        }
+      }
+
+      tail_prob <- 0.0
+      for (j in r_lo:r_hi) {
+        tail_prob <- tail_prob + f_curr[j] * v_act[lc, j]
+      }
+      if (tail_prob <= 0.0) {
+        if (log) return(-Inf)
+        return(0.0)
+      }
+      logL <- logL + log(tail_prob)
+    }
+
     if (log) return(logL)
     return(exp(logL))
   }
@@ -284,37 +475,72 @@ dJS_mark <- nimble::nimbleFunction(
 #' @import nimble
 #' @export
 #' @rdname dJS
-rJS_mark <- nimble::nimbleFunction(
-  run = function(n = integer(),
-                 mark = double(1),
-                 init = double(1),
+rJS_mark_fast <- nimble::nimbleFunction(
+  run = function(n = integer(0),
+                 xi = double(1),
+                 alpha = double(2),
+                 phi = double(2),
+                 Psi = double(3),
                  prob = double(2),
-                 probTrans = double(3),
-                 pstar = double(),
-                 knots = double(1),
-                 sigma_knot = double(),
-                 len = integer(default=0)
-  ) {
-    returnType(double(1))
-    x <- nimNumeric(0, len)
-    return(x)
+                 pstar = double(0),
+                 emit_band = double(3),
+                 j_lo = double(2),
+                 j_hi = double(2),
+                 first_cap = double(1),
+                 last_cap = double(1)) {
+    returnType(double(2))
+    out <- nimMatrix(0.0, nrow = length(first_cap), ncol = length(xi))
+    return(out)
   }
 )
 
 #' @import nimble
 #' @export
 #' @rdname dJS
-pstar_mark <- nimble::nimbleFunction(
-  run = function(init = double(1),
-                 mark = double(1),
-                 prob = double(2),
-                 probTrans = double(3),
-                 knots = double(1),
-                 sigma_knot = double(),
-                 len = integer()) {
-    zeros <- rep(0, len)
-    pstar <- 1 - dhmm_mark(zeros, mark, init, prob, probTrans, knots, sigma_knot, len, 0)
+pstar_mark_fast <- nimble::nimbleFunction(
+  run = function(xi = double(1),      # length K
+                 alpha = double(2),   # K x J
+                 phi = double(2),     # (K - 1) x J
+                 Psi = double(3),     # J x J x (K - 1)
+                 prob = double(2)) {  # K x J
     returnType(double(0))
-    return(pstar)
+    K <- length(xi)
+    J <- dim(alpha)[2]
+
+    u_act  <- nimNumeric(length = J, value = 0.0)
+    s_act  <- nimNumeric(length = J, value = 0.0)
+    u_next <- nimNumeric(length = J, value = 0.0)
+
+    for (j in 1:J) {
+      u_act[j] <- xi[1] * alpha[1, j]
+    }
+
+    u_dead <- 0.0
+    if (K >= 2) {
+      for (t in 1:(K - 1)) {
+        for (r in 1:J) {
+          s_act[r] <- (1.0 - prob[t, r]) * u_act[r]
+          u_dead   <- u_dead + s_act[r] * (1.0 - phi[t, r])
+        }
+        for (j in 1:J) {
+          acc <- 0.0
+          for (r in 1:J) {
+            acc <- acc + s_act[r] * phi[t, r] * Psi[r, j, t]
+          }
+          u_next[j] <- xi[t + 1] * alpha[t + 1, j] + acc
+        }
+        for (j in 1:J) {
+          u_act[j] <- u_next[j]
+        }
+      }
+    }
+
+    sum_xi <- sum(xi)
+    p_zero <- (1.0 - sum_xi) + u_dead
+    for (j in 1:J) {
+      p_zero <- p_zero + (1.0 - prob[K, j]) * u_act[j]
+    }
+    return(1.0 - p_zero)
   }
 )
+

@@ -3,18 +3,18 @@
 \name{dJS}
 \alias{dJS}
 \alias{dJS_ms}
-\alias{dJS_binom}
-\alias{dJS_pois}
-\alias{dJS_mark}
 \alias{rJS_ms}
-\alias{rJS_binom}
-\alias{rJS_pois}
-\alias{rJS_mark}
 \alias{pstar_ms}
+\alias{dJS_binom}
+\alias{rJS_binom}
 \alias{pstar_binom}
+\alias{dJS_pois}
+\alias{rJS_pois}
 \alias{pstar_pois}
-\alias{pstar_mark}
-\title{Jolly-Seber distributions For nimble models}
+\alias{dJS_mark_fast}
+\alias{rJS_mark_fast}
+\alias{pstar_mark_fast}
+\title{Jolly-Seber Distributions for NIMBLE Models}
 \usage{
 dJS_ms(x, init, probObs, probTrans, pstar, weight = 1, len = 1, log = 0)
 
@@ -34,77 +34,137 @@ rJS_pois(n, init, rate, probTrans, pstar = 0, weight = 1, len)
 
 pstar_pois(init, rate, probTrans, len)
 
-dJS_mark(
+dJS_mark_fast(
   x,
-  mark,
-  init,
+  xi,
+  alpha,
+  phi,
+  Psi,
   prob,
-  probTrans,
   pstar,
-  knots,
-  sigma_knot,
-  len = 0,
+  emit_band,
+  j_lo,
+  j_hi,
+  first_cap,
+  last_cap,
   log = 0
 )
 
-rJS_mark(n, mark, init, prob, probTrans, pstar, knots, sigma_knot, len = 0)
+rJS_mark_fast(
+  n,
+  xi,
+  alpha,
+  phi,
+  Psi,
+  prob,
+  pstar,
+  emit_band,
+  j_lo,
+  j_hi,
+  first_cap,
+  last_cap
+)
 
-pstar_mark(init, mark, prob, probTrans, knots, sigma_knot, len)
+pstar_mark_fast(xi, alpha, phi, Psi, prob)
 }
 \arguments{
-\item{x}{Vector of individual capture history (length `K`).}
+\item{x}{For \code{dJS_ms}, \code{dJS_binom}, and \code{dJS_pois}, a numeric
+vector of an individual capture history of length \code{K}. For
+\code{dJS_mark_fast}, an \code{n_obs x K} binary capture-history matrix
+(\code{1} = captured, \code{0} = not captured) for all observed individuals.}
 
-\item{init}{Vector of initial state probabilities at time `t = 1` of length `J+2`
-(where `J` is the number of intermediate active states, plus 1 initial unentered and 1 final exited state).}
+\item{init}{Numeric vector of initial state probabilities at occasion
+\code{t = 1} of length \code{J + 2} (where \code{J} is the number of
+intermediate active states, plus 1 pre-entry state and 1 post-exit state).}
 
-\item{probObs}{Time-dependent 3D array of observation probabilities. First
-two dimensions of `probObs` are of size (number of possible system states)
-`x` (number of possible observation classes) and the third dimension is the
-number of occasions. `probObs[i, j, t]` is the probability that an individual
-in the `i`th latent state is recorded as being in the `j`th detection state at
-time `t`.}
+\item{probObs}{Time-dependent 3D array of observation probabilities of
+dimensions \code{(J + 2) x O x K}, where \code{probObs[s, o, t]} is the
+probability that an individual in latent state \code{s} is recorded in
+observation class \code{o} at occasion \code{t}.}
 
-\item{probTrans}{Time-dependent 3D array of system state transition probabilities
-with dimensions `(J+2) x (J+2) x K` (where `J+2` is the total number of system states and `K` is number of occasions).
-`probTrans[r, s, t]` is the probability of transitioning from state `r` at time `t` to state `s` at time `t+1`.}
+\item{probTrans}{Time-dependent 3D array of state transition probabilities of
+dimensions \code{(J + 2) x (J + 2) x (K - 1)} (or \code{K}), where
+\code{probTrans[r, s, t]} is the probability of transitioning from state
+\code{r} at occasion \code{t} to state \code{s} at occasion \code{t + 1}.}
 
-\item{pstar}{Overall probability of detection. Calculated using the `pstar_**`
-functions in nimble model code.}
+\item{pstar}{Numeric scalar giving the overall probability of being detected
+at least once during the study, computed via the corresponding
+\code{pstar_*} function.}
 
-\item{weight}{The number of times the capture history occurs in the full data
-set of capture histories. Default is 1.}
+\item{weight}{Numeric scalar giving the multiplicity (frequency) of a unique
+capture history in the full dataset. Default is \code{1}.}
 
-\item{len}{Length of sequence `x` (`K`).}
+\item{len}{Integer length of capture history \code{x} (\code{K}).}
 
-\item{log}{Logical; if `TRUE`, log-probabilities/densities are returned.}
+\item{log}{Integer/logical; if \code{1} (\code{TRUE}), log-density is returned.}
 
-\item{n}{Number of random draws, each returning a vector of length `len`.
-Currently only `n = 1` is supported, but the argument exists for
-standardization of `rJS_**` functions.}
+\item{n}{Integer number of random draws for \code{rJS_*} functions (currently
+only \code{n = 1} is supported, included for NIMBLE distribution
+registration).}
 
-\item{prob}{For `dJS_binom`, a 2D array (`K x J`) containing detection probabilities
-for each intermediate/active state `J` at time `t`.}
+\item{prob}{A \code{K x J} matrix of detection probabilities for each active
+state \code{1, ..., J} at occasion \code{t} (used in \code{dJS_binom},
+\code{rJS_binom}, \code{pstar_binom}, \code{dJS_mark_fast},
+\code{rJS_mark_fast}, and \code{pstar_mark_fast}).}
 
-\item{size}{Vector of the number of secondary occasions for each primary
-occasion in a robust design (length `K`).}
+\item{size}{Numeric vector of length \code{K} giving the number of secondary
+occasions (binomial trials) for each primary occasion.}
 
-\item{rate}{2D array (`K x J`) containing Poisson detection rates for each
-intermediate/active state `J` at time `t`.}
+\item{rate}{A \code{K x J} matrix of Poisson detection rates for each active
+state \code{1, ..., J} at occasion \code{t}.}
 
-\item{mark}{Vector of continuous observations/marks across time (length `K`).}
+\item{xi}{Numeric vector of length \code{K} giving unconditional occasion
+entry probabilities (typically summing to 1 across occasions \code{1:K}).}
 
-\item{knots}{Vector of knot locations/means corresponding to each intermediate state `J` (length `J`).}
+\item{alpha}{A \code{K x J} matrix of entry state distributions, where
+\code{alpha[t, j]} is the conditional probability of entering into active
+state \code{j} given entry at occasion \code{t}.}
 
-\item{sigma_knot}{Standard deviation around knot locations.}
+\item{phi}{A \code{(K - 1) x J} matrix of survival/retention probabilities,
+where \code{phi[t, r]} is the probability of remaining active from occasion
+\code{t} to \code{t + 1} given state \code{r} at occasion \code{t}.}
+
+\item{Psi}{A \code{J x J x (K - 1)} array of active-state transition
+probabilities conditional on survival, where \code{Psi[r, j, t]} is the
+probability of transitioning from active state \code{r} at occasion \code{t}
+to active state \code{j} at occasion \code{t + 1}.}
+
+\item{emit_band}{An \code{n_obs x K x W} array of precomputed banded mark
+emission densities on capture occasions (from \code{prep_mark_bands}).}
+
+\item{j_lo}{An \code{n_obs x K} matrix of lower active-state indices
+(\code{1..J}) for each individual's non-zero emission band at occasion
+\code{t}.}
+
+\item{j_hi}{An \code{n_obs x K} matrix of upper active-state indices
+(\code{1..J}) for each individual's non-zero emission band at occasion
+\code{t}.}
+
+\item{first_cap}{Numeric/integer vector of length \code{n_obs} giving each
+observed individual's first capture occasion (\code{1..K}).}
+
+\item{last_cap}{Numeric/integer vector of length \code{n_obs} giving each
+observed individual's last capture occasion (\code{1..K}).}
 }
 \value{
-For `dJS_*`, the likelihood (or log-likelihood if `log = TRUE`) evaluated as a numeric scalar.
-For `rJS_*`, a numeric vector of generated capture histories of length `len`.
-For `pstar_*`, a numeric scalar representing the overall detection probability.
+\itemize{
+  \item \code{dJS_*}: Numeric scalar giving the conditional likelihood (or
+    log-likelihood when \code{log = 1}).
+  \item \code{rJS_ms}, \code{rJS_binom}, \code{rJS_pois}: Numeric vector of
+    simulated capture history of length \code{len}. \code{rJS_mark_fast}
+    returns an \code{n_obs x K} zero matrix placeholder for NIMBLE
+    registration.
+  \item \code{pstar_*}: Numeric scalar giving the overall probability of
+    detection across occasions \code{1:K}.
+}
 }
 \description{
-\code{dJS_ms} provides multistate Jolly-Seber (JS) distributions, \code{dJS_binom} provides binomial JS
-distributions for standard JS and robust design JS models. \code{dJS_pois} provides JS distributions
-for Poisson robust design, i.e., continuous-time secondary occasions. \code{pstar_**} functions
-calculate the overall probability of detection and are necessary for the JS model distributions.
+\code{dJS_ms} provides multistate Jolly-Seber (JS) distributions,
+\code{dJS_binom} provides binomial JS distributions for standard JS and
+robust design JS models, \code{dJS_pois} provides JS distributions for
+Poisson robust design (e.g., continuous-time secondary occasions), and
+\code{dJS_mark_fast} provides a vectorized banded-sparse conditional JS
+likelihood for capture histories with continuous time-varying marks.
+The \code{pstar_*} functions calculate the overall probability of detection
+across the study period required by the conditional JS distributions.
 }
