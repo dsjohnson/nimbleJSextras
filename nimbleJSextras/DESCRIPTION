@@ -1,7 +1,7 @@
 Package: nimbleJSextras
 Type: Package
 Title: Additional Functions and Distributions for Bayesian Inference of Jolly-Seber Models for the NIMBLE Package
-Version: 0.1.9011
+Version: 0.1.9012
 Date: December 12, 2026
 Authors@R: c(
     person(

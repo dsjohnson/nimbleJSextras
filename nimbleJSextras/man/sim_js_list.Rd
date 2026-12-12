@@ -12,7 +12,7 @@ Simulation output object
 \section{Fields}{
 
 \describe{
-\item{\code{ch}}{A matrix of observed states for the simulated data (included all zero capture hostories as well)}
+\item{\code{ch}}{A matrix of observed states for the simulated data (included all zero capture histories as well)}
 
 \item{\code{true_states}}{A matrix of true states for the simulated data}
 

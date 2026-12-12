@@ -8,9 +8,9 @@
 \alias{rJSUndet_binom}
 \alias{dJSUndet_pois}
 \alias{rJSUndet_pois}
-\alias{dJSUndet_mark}
-\alias{rJSUndet_mark}
-\title{Marked JS Unobserved Abundance Latent State Distributions}
+\alias{dJSUndet_mark_fast}
+\alias{rJSUndet_mark_fast}
+\title{Marked and Multistate JS Unobserved Abundance Latent State Distributions}
 \usage{
 dJSUndet_ms(x, Nu, init, probObs, probTrans, log = 0)
 
@@ -24,42 +24,62 @@ dJSUndet_pois(x, Nu, init, rate, probTrans, log = 0)
 
 rJSUndet_pois(n = 1, Nu, init, rate, probTrans)
 
-dJSUndet_mark(x, Nu, init, prob, probTrans, log = 0)
+dJSUndet_mark_fast(x, Nu, xi, alpha, phi, Psi, prob, log = 0)
 
-rJSUndet_mark(n = 1, Nu, init, prob, probTrans)
+rJSUndet_mark_fast(n = 1, Nu, xi, alpha, phi, Psi, prob)
 }
 \arguments{
-\item{x}{Matrix of sampled unobserved latent states across intermediate states and occasions (dimension J x K).}
+\item{x}{Matrix of sampled unobserved latent state counts across all system
+states and occasions of dimensions \code{(J + 2) x K}, where row \code{1}
+is unentered (pre-entry), rows \code{2:(J + 1)} are active states \code{1:J},
+and row \code{J + 2} is exited/dead.}
 
-\item{Nu}{Total number of unobserved individuals in the superpopulation.}
+\item{Nu}{Non-negative scalar total number of unobserved individuals in the
+superpopulation.}
 
-\item{init}{Vector of initial state distribution probabilities.}
+\item{init}{Numeric vector of initial state distribution probabilities of
+length \code{J + 2}.}
 
-\item{probObs}{3D array of state-to-observation probabilities (n_states x O x K).}
+\item{probObs}{3D array of state-to-observation probabilities
+(\code{(J + 2) x O x K}).}
 
-\item{probTrans}{3D array of state transition probability matrices ((J+2) x (J+2) x (K-1)).}
+\item{probTrans}{3D array of state transition probability matrices
+(\code{(J + 2) x (J + 2) x (K - 1)}).}
 
-\item{log}{Logical; if TRUE, returns log probability (always 0.0).}
+\item{log}{Integer/logical; if non-zero (\code{TRUE}), returns log-density
+(\code{0.0}), otherwise \code{1.0}.}
 
-\item{n}{Integer number of draws to simulate (defaults to 1).}
+\item{n}{Integer number of draws to simulate (defaults to \code{1}).}
 
-\item{prob}{2D matrix of state-specific detection probabilities (K x J).}
+\item{prob}{2D matrix (\code{K x J}) of active-state detection probabilities.}
 
-\item{size}{Vector of binomial trial counts across occasions of length K.}
+\item{size}{Numeric vector of binomial trial counts across occasions of
+length \code{K}.}
 
-\item{rate}{2D matrix of Poisson detection rates (K x J).}
+\item{rate}{2D matrix (\code{K x J}) of Poisson detection rates.}
+
+\item{xi}{Numeric vector of unconditional entry probabilities across occasions
+of length \code{K}.}
+
+\item{alpha}{2D matrix (\code{K x J}) of active-state entrance probabilities
+at each occasion.}
+
+\item{phi}{2D matrix (\code{(K - 1) x J}) of active-state survival
+probabilities across intervals.}
+
+\item{Psi}{3D array (\code{J x J x (K - 1)}) of active-state transition
+probability matrices conditional on survival.}
 }
 \value{
-\code{dJSUndet_*} returns a scalar double (0.0).
-\code{rJSUndet_*} returns a 2D numeric matrix of sampled unobserved latent state counts across occasions.
-
------------------------------------------------------------------------------
-Multistate JS Unobserved Sampler
------------------------------------------------------------------------------
+\code{dJSUndet_*} returns a scalar double (\code{0.0} on the log
+  scale, \code{1.0} otherwise). \code{rJSUndet_*} returns a \code{(J + 2) x K}
+  numeric matrix of sampled unobserved latent state counts across occasions.
 }
 \description{
-Custom NIMBLE distribution wrappers for sampling unobserved latent state histories
-(nu_t) across time occasions for undetected individuals in Jolly-Seber models.
-Provides dummy density functions (returning constant log-density 0.0) and random
-simulation functions for unobserved abundance states.
+Custom NIMBLE distribution wrappers for sampling unobserved latent state
+counts across occasions for undetected individuals in Jolly-Seber models
+(\code{sample_undet_ms}, \code{sample_undet_binom}, \code{sample_undet_pois},
+and \code{sample_undet_mark_fast}). Provides constant dummy density functions
+(returning log-density \code{0.0}) and random simulation functions for
+Forward-Filtering Backward-Sampling (FFBS) draws of unobserved abundance states.
 }
