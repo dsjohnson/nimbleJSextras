@@ -5,12 +5,12 @@
 \alias{dJSCond_ms}
 \alias{dJSCond_binom}
 \alias{dJSCond_pois}
-\alias{dJSCond_mark}
+\alias{dJSCond_mark_fast}
 \alias{rJSCond_ms}
 \alias{rJSCond_binom}
 \alias{rJSCond_pois}
-\alias{rJSCond_mark}
-\title{Marked JS Observed History Conditional State Sampler Distributions}
+\alias{rJSCond_mark_fast}
+\title{Marked and Multistate JS Observed History Conditional State Sampler Distributions}
 \usage{
 dJSCond_ms(x, obs, init, probObs, probTrans, log = 0)
 
@@ -24,48 +24,97 @@ dJSCond_pois(x, obs, init, rate, probTrans, log = 0)
 
 rJSCond_pois(n = 1, obs, init, rate, probTrans)
 
-dJSCond_mark(x, obs, mark, init, prob, probTrans, knots, sigma_knot, log = 0)
+dJSCond_mark_fast(
+  x,
+  obs,
+  xi,
+  alpha,
+  phi,
+  Psi,
+  prob,
+  emit_band,
+  j_lo,
+  j_hi,
+  first_cap,
+  last_cap,
+  log = 0
+)
 
-rJSCond_mark(n = 1, obs, mark, init, prob, probTrans, knots, sigma_knot)
+rJSCond_mark_fast(
+  n = 1,
+  obs,
+  xi,
+  alpha,
+  phi,
+  Psi,
+  prob,
+  emit_band,
+  j_lo,
+  j_hi,
+  first_cap,
+  last_cap
+)
 }
 \arguments{
-\item{x}{Vector of sampled latent state histories of length K.}
+\item{x}{Vector of sampled latent state histories of length \code{K} (for \code{_ms},
+\code{_binom}, and \code{_pois}) or matrix of dimensions \code{n_obs x K} (for
+\code{dJSCond_mark_fast}), coded as \code{1} (unentered), \code{2:(J + 1)}
+(active states \code{1:J}), and \code{J + 2} (exited/dead).}
 
-\item{obs}{Vector of observed capture history / counts / presence of length K.}
+\item{obs}{Vector of observed capture history / counts of length \code{K} (for \code{_ms},
+\code{_binom}, and \code{_pois}) or binary capture indicator matrix of dimensions
+\code{n_obs x K} (for \code{_mark_fast}).}
 
-\item{init}{Vector of initial state distribution probabilities.}
+\item{init}{Vector of initial state distribution probabilities of length \code{J + 2}.}
 
-\item{probObs}{3D array of state-to-observation probabilities (n_states x O x K).}
+\item{probObs}{3D array of state-to-observation probabilities (\code{(J + 2) x O x K}).}
 
-\item{probTrans}{3D array of state transition probability matrices ((J+2) x (J+2) x (K-1)).}
+\item{probTrans}{3D array of state transition probability matrices (\code{(J + 2) x (J + 2) x (K - 1)}).}
 
-\item{log}{Logical; if TRUE, returns log probability (always 0.0).}
+\item{log}{Integer/logical; if non-zero (\code{TRUE}), returns log-density (\code{0.0}),
+otherwise \code{1.0}.}
 
-\item{n}{Integer number of draws to simulate (defaults to 1).}
+\item{n}{Integer number of draws to simulate (defaults to \code{1}).}
 
-\item{prob}{2D matrix of state-specific detection probabilities (K x J).}
+\item{prob}{2D matrix (\code{K x J}) of active-state detection probabilities.}
 
-\item{size}{Vector of binomial trial counts across occasions of length K.}
+\item{size}{Vector of binomial trial counts across occasions of length \code{K}.}
 
-\item{rate}{2D matrix of Poisson detection rates (K x J).}
+\item{rate}{2D matrix (\code{K x J}) of Poisson detection rates.}
 
-\item{mark}{Vector of continuous mark observations of length K.}
+\item{xi}{Vector of unconditional entry probabilities across occasions of length \code{K}.}
 
-\item{knots}{Vector of knot locations/means corresponding to each active state J.}
+\item{alpha}{2D matrix (\code{K x J}) of active-state entrance probabilities at each occasion.}
 
-\item{sigma_knot}{Standard deviation around knot locations.}
+\item{phi}{2D matrix (\code{(K - 1) x J}) of active-state survival probabilities across intervals.}
+
+\item{Psi}{3D array (\code{J x J x (K - 1)}) of active-state transition probability matrices.}
+
+\item{emit_band}{3D array (\code{n_obs x K x W}) of precomputed Gaussian mark emission
+densities produced by \code{prep_mark_bands()}.}
+
+\item{j_lo}{2D matrix (\code{n_obs x K}) of lower active knot indices (\code{1..J})
+for each capture's emission band from \code{prep_mark_bands()}.}
+
+\item{j_hi}{2D matrix (\code{n_obs x K}) of upper active knot indices (\code{1..J})
+for each capture's emission band from \code{prep_mark_bands()}.}
+
+\item{first_cap}{Vector of length \code{n_obs} giving each observed individual's first
+capture occasion (\code{1..K}).}
+
+\item{last_cap}{Vector of length \code{n_obs} giving each observed individual's last
+capture occasion (\code{1..K}).}
 }
 \value{
-\code{dJSCond_*} returns a scalar double (0.0).
-\code{rJSCond_*} returns a numeric vector of sampled latent states of length K.
-
------------------------------------------------------------------------------
-Multistate JS Conditional Sampler
------------------------------------------------------------------------------
+\code{dJSCond_*} returns a scalar double (\code{0.0} on log scale, \code{1.0} otherwise).
+  \code{rJSCond_ms}, \code{rJSCond_binom}, and \code{rJSCond_pois} return a numeric vector of
+  length \code{K}; \code{rJSCond_mark_fast} returns an \code{n_obs x K} numeric matrix of
+  sampled latent states in \code{1:(J + 2)}.
 }
 \description{
 Custom NIMBLE distribution wrappers for \code{sample_det_ms}, \code{sample_det_binom},
-\code{sample_det_pois}, and \code{sample_det_mark}. Provides dummy density functions
-(returning constant log-density 0.0) and random simulation functions for conditional
-latent state draws of observed individuals under various Jolly-Seber observation models.
+\code{sample_det_pois}, and \code{sample_det_mark_fast}. Provides constant dummy density
+functions (returning log-density 0.0) and random simulation functions for conditional
+Forward-Filtering Backward-Sampling (FFBS) draws of latent state trajectories of
+observed individuals under Jolly-Seber capture-recapture observation models.
 }
