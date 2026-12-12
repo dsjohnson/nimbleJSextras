@@ -5,8 +5,8 @@
 \alias{sample_det_ms}
 \alias{sample_det_binom}
 \alias{sample_det_pois}
-\alias{sample_det_mark}
-\title{Sample latent states for undetected (or detected) individuals in Jolly-Seber models}
+\alias{sample_det_mark_fast}
+\title{Sample latent states for detected individuals in Jolly-Seber models}
 \usage{
 sample_det_ms(x, init, probObs, probTrans)
 
@@ -14,45 +14,78 @@ sample_det_binom(x, init, prob, size, probTrans)
 
 sample_det_pois(x, init, rate, probTrans)
 
-sample_det_mark(x, mark, init, prob, probTrans, knots, sigma_knot)
+sample_det_mark_fast(
+  x,
+  xi,
+  alpha,
+  phi,
+  Psi,
+  prob,
+  emit_band,
+  j_lo,
+  j_hi,
+  first_cap,
+  last_cap
+)
 }
 \arguments{
-\item{x}{Vector of observed counts or capture status for an individual across time (length `K`).}
+\item{x}{Vector of observed counts or capture status for an individual across time
+(length \code{K}, for \code{_ms}, \code{_binom}, and \code{_pois}) or binary capture
+indicator matrix of dimensions \code{n_obs x K} (for \code{sample_det_mark_fast}).}
 
-\item{init}{Vector of initial state probabilities at time `t = 1` of length `J+2`
-(where `J` is the number of intermediate active states, plus 1 initial unentered and 1 final exited state).}
+\item{init}{Vector of initial state probabilities at time \code{t = 1} of length \code{J + 2}
+(where \code{J} is the number of intermediate active states, plus 1 initial unentered
+and 1 final exited state).}
 
-\item{probObs}{Time-dependent 3D array of observation probabilities. First
-two dimensions of `probObs` are of size (number of possible system states)
-`x` (number of possible observation classes) and the third dimension is the
-number of occasions (`K`).}
+\item{probObs}{Time-dependent 3D array of observation probabilities of dimensions
+\code{(J + 2) x O x K}.}
 
 \item{probTrans}{Time-dependent 3D array of system state transition probabilities
-with dimensions `(J+2) x(J+2) x K` (where `J+2` is the total number of system states and `K` is number of occasions).
-`probTrans[r, s, t]` is the probability of transitioning from state `r` at time `t` to state `s` at time `t+1`.}
+with dimensions \code{(J + 2) x (J + 2) x (K - 1)}. \code{probTrans[r, s, t]} is the
+probability of transitioning from state \code{r} at time \code{t} to state \code{s} at time \code{t + 1}.}
 
-\item{prob}{2D array (`K x J`) containing detection probabilities for each
-intermediate/active state `J` at time `t`.}
+\item{prob}{2D array (\code{K x J}) containing detection probabilities for each
+intermediate/active state \code{1:J} at time \code{t}.}
 
-\item{size}{Vector of sizes (number of trials) for the binomial observation at each time (length `K`).}
+\item{size}{Vector of sizes (number of trials) for the binomial observation at each
+time (length \code{K}).}
 
-\item{rate}{2D array (`K x J`) containing Poisson detection rates for each
-intermediate/active state `J` at time `t`.}
+\item{rate}{2D array (\code{K x J}) containing Poisson detection rates for each
+intermediate/active state \code{1:J} at time \code{t}.}
 
-\item{mark}{Vector of continuous observations/marks across time (length `K`).}
+\item{xi}{Vector of unconditional entry probabilities across occasions (length \code{K}).}
 
-\item{knots}{Vector of knot locations/means corresponding to each intermediate state `J` (length `J`).}
+\item{alpha}{2D matrix (\code{K x J}) of active-state entrance probabilities at each occasion.}
 
-\item{sigma_knot}{Standard deviation around knot locations.}
+\item{phi}{2D matrix (\code{(K - 1) x J}) of active-state survival probabilities across intervals.}
+
+\item{Psi}{3D array (\code{J x J x (K - 1)}) of active-state transition probability matrices.}
+
+\item{emit_band}{3D array (\code{n_obs x K x W}) of precomputed Gaussian mark emission
+densities produced by \code{prep_mark_bands()}.}
+
+\item{j_lo}{2D matrix (\code{n_obs x K}) of lower active knot indices (\code{1..J})
+for each capture's emission band from \code{prep_mark_bands()}.}
+
+\item{j_hi}{2D matrix (\code{n_obs x K}) of upper active knot indices (\code{1..J})
+for each capture's emission band from \code{prep_mark_bands()}.}
+
+\item{first_cap}{Vector of length \code{n_obs} giving each observed individual's first
+capture occasion (\code{1..K}).}
+
+\item{last_cap}{Vector of length \code{n_obs} giving each observed individual's last
+capture occasion (\code{1..K}).}
 }
 \value{
-A numeric vector of length `K` containing the sampled latent state sequence.
-
------------------------------------------------------------------------------
-Multistate JS
------------------------------------------------------------------------------
+For \code{sample_det_ms}, \code{sample_det_binom}, and \code{sample_det_pois},
+  a numeric vector of length \code{K} containing the sampled latent state sequence.
+  For \code{sample_det_mark_fast}, a numeric matrix of dimensions \code{n_obs x K}
+  containing sampled latent state trajectories in \code{1:(J + 2)} for all observed
+  individuals.
 }
 \description{
-Forward-filtering backward-sampling functions to sample sequence of latent states
-given capture histories for Jolly-Seber HMM models.
+Forward-filtering backward-sampling (FFBS) functions to sample latent state
+trajectories given observed capture histories for Jolly-Seber HMM models.
+State codes follow \code{1} = unentered (pre-entry), \code{2:(J + 1)} = active
+states \code{1:J}, and \code{J + 2} = exited/dead.
 }
