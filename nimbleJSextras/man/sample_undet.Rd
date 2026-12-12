@@ -5,8 +5,8 @@
 \alias{sample_undet_ms}
 \alias{sample_undet_binom}
 \alias{sample_undet_pois}
-\alias{sample_undet_mark}
-\title{Sample latent states for undetected (unobserved) individuals in Jolly-Seber models}
+\alias{sample_undet_mark_fast}
+\title{Sample latent states for undetected individuals in Jolly-Seber models}
 \usage{
 sample_undet_ms(n = 1, init, probObs, probTrans)
 
@@ -14,39 +14,57 @@ sample_undet_binom(n = 1, init, prob, size, probTrans)
 
 sample_undet_pois(n = 1, init, rate, probTrans)
 
-sample_undet_mark(n = 1, init, prob, probTrans)
+sample_undet_mark_fast(Nu, xi, alpha, phi, Psi, prob)
 }
 \arguments{
-\item{n}{Integer number of undetected individuals to simulate.}
+\item{n}{Integer number of undetected individuals to simulate (for
+\code{sample_undet_ms}, \code{sample_undet_binom}, and \code{sample_undet_pois}).}
 
-\item{init}{Vector of initial state probabilities at time `t = 1` of length `J+2`
-(where `J` is the number of intermediate active states, plus 1 initial unentered and 1 final exited state).}
+\item{init}{Numeric vector of initial state probabilities at time \code{t = 1}
+of length \code{J + 2} (where \code{J} is the number of intermediate active
+states, plus 1 initial unentered and 1 final exited state).}
 
-\item{probObs}{Time-dependent 3D array of observation probabilities. First
-two dimensions of `probObs` are of size `(J+2) x O` (`O` = number of observation states)
-and the third dimension is `K`.}
+\item{probObs}{Time-dependent 3D array of observation probabilities of
+dimensions \code{(J + 2) x O x K} (\code{O} = number of observation states).}
 
-\item{probTrans}{Time-dependent 3D array of system state transition probabilities
-with dimensions `(J+2) x (J+2) x K`.
-`probTrans[r, s, t]` is the probability of transitioning from state `r` at time `t` to state `s` at time `t+1`.}
+\item{probTrans}{Time-dependent 3D array of system state transition
+probabilities with dimensions \code{(J + 2) x (J + 2) x (K - 1)}.
+\code{probTrans[r, s, t]} is the probability of transitioning from state
+\code{r} at time \code{t} to state \code{s} at time \code{t + 1}.}
 
-\item{prob}{2D array (`K x J`) containing detection probabilities for each
-intermediate/active state `J` at time `t`.}
+\item{prob}{2D array (\code{K x J}) containing detection probabilities for
+each intermediate/active state \code{1:J} at time \code{t}.}
 
-\item{size}{Vector of sizes (number of trials) for the binomial observation at each primary occasion (length `K`).}
+\item{size}{Numeric vector of trial counts for the binomial observation at
+each primary occasion (length \code{K}).}
 
-\item{rate}{2D array (`K x J`) containing Poisson detection rates for each
-intermediate/active state `J` at time `t`.}
+\item{rate}{2D array (\code{K x J}) containing Poisson detection rates for
+each intermediate/active state \code{1:J} at time \code{t}.}
+
+\item{Nu}{Non-negative scalar number of undetected individuals to simulate
+(for \code{sample_undet_mark_fast}).}
+
+\item{xi}{Numeric vector of unconditional entry probabilities across occasions
+(length \code{K}).}
+
+\item{alpha}{2D matrix (\code{K x J}) of active-state entrance probabilities
+at each occasion.}
+
+\item{phi}{2D matrix (\code{(K - 1) x J}) of active-state survival
+probabilities across intervals.}
+
+\item{Psi}{3D array (\code{J x J x (K - 1)}) of active-state transition
+probability matrices conditional on survival.}
 }
 \value{
-A matrix of dimension `(J+2) x K` containing the count of undetected individuals
-in each system state across all occasions `K`.
-
------------------------------------------------------------------------------
-Multistate JS
------------------------------------------------------------------------------
+A numeric matrix of dimensions \code{(J + 2) x K} containing the
+  sampled count of undetected individuals in each system state across all
+  occasions \code{1:K}.
 }
 \description{
-Forward-filtering backward-sampling functions to simulate state trajectories
-for individuals that were never observed in the capture-recapture study.
+Multinomial forward-filtering backward-sampling (FFBS) functions to simulate
+latent state-by-occasion counts for superpopulation individuals that were
+never observed during the capture-recapture study. Row \code{1} corresponds
+to unentered (pre-entry), rows \code{2:(J + 1)} correspond to active states
+\code{1:J}, and row \code{J + 2} corresponds to exited/dead.
 }
