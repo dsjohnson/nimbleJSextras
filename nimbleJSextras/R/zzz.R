@@ -204,6 +204,28 @@ sim_js_list <- nimbleList(
         pqAvail = FALSE)), verbose = FALSE
     )
 
+	registerDistributions(list(
+	  dJSCond_mark_fast = list(
+	    BUGSdist = "dJSCond_mark_fast(obs, xi, alpha, phi, Psi, prob, emit_band, j_lo, j_hi, first_cap, last_cap)",
+	    Rdist    = "dJSCond_mark_fast(obs, xi, alpha, phi, Psi, prob, emit_band, j_lo, j_hi, first_cap, last_cap)",
+	    types = c(
+	      "value = double(2)",
+	      "obs = double(2)",
+	      "xi = double(1)",
+	      "alpha = double(2)",
+	      "phi = double(2)",
+	      "Psi = double(3)",
+	      "prob = double(2)",
+	      "emit_band = double(3)",
+	      "j_lo = double(2)",
+	      "j_hi = double(2)",
+	      "first_cap = double(1)",
+	      "last_cap = double(1)"
+	    ),
+	    mixedSizes = TRUE,
+	    pqAvail = FALSE
+	  )
+	), verbose = FALSE)
 
     # -------------------------------------------------------------------------
     # Unobserved Abundance State Distributions (dJSUndet_*)
