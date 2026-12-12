@@ -9,11 +9,11 @@ simulate_js(N, xi, phi, p)
 \arguments{
 \item{N}{Superpopulation size}
 
-\item{xi}{Vector of entry probabilities, not necessarily normalized (length = `K`).}
+\item{xi}{Vector of entry probabilities, not necessarily normalized (length = K).}
 
-\item{phi}{A `K-1` vector of survival probabilities.}
+\item{phi}{A K-1 vector of survival probabilities.}
 
-\item{p}{A `K` vector of capture probabilities for when an individual is available for capture.}
+\item{p}{A K vector of capture probabilities for when an individual is available for capture.}
 }
 \description{
 Simulate Traditional Jolly-Seber Capture-Recapture Data

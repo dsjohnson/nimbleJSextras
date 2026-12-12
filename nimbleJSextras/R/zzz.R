@@ -133,23 +133,30 @@ sim_js_list <- nimbleList(
         pqAvail = FALSE)), verbose = FALSE
     )
 
-    registerDistributions(list(
-      dJS_mark = list(
-        BUGSdist = "dJS_mark(mark, init, prob, probTrans, pstar, knots, sigma_knot, len)",
-        Rdist = "dJS_mark(mark, init, prob, probTrans, pstar, knots, sigma_knot, len)",
-        discrete = TRUE,
-        types = c('value = double(1)',
-                  'mark = double(1)',
-                  'init = double(1)',
-                  'prob = double(2)',
-                  'probTrans = double(3)',
-                  'pstar = double(0)',
-                  'knots = double(1)',
-                  'sigma_knot = double()',
-                  'len = integer(0)'),
+    nimble::registerDistributions(list(
+      dJS_mark_fast = list(
+        BUGSdist = "dJS_mark_fast(xi, alpha, phi, Psi, prob, pstar, emit_band, j_lo, j_hi, first_cap, last_cap)",
+        Rdist    = "dJS_mark_fast(xi, alpha, phi, Psi, prob, pstar, emit_band, j_lo, j_hi, first_cap, last_cap)",
+        types = c(
+          "value = double(2)",
+          "xi = double(1)",
+          "alpha = double(2)",
+          "phi = double(2)",
+          "Psi = double(3)",
+          "prob = double(2)",
+          "pstar = double(0)",
+          "emit_band = double(3)",
+          "j_lo = double(2)",
+          "j_hi = double(2)",
+          "first_cap = double(1)",
+          "last_cap = double(1)"
+        ),
         mixedSizes = TRUE,
-        pqAvail = FALSE)), verbose = FALSE
-    )
+        pqAvail = FALSE
+      )
+    ), verbose = FALSE)
+
+
 
     # -------------------------------------------------------------------------
     # Observed Conditional State Distributions (dJSCond_*)
@@ -225,11 +232,11 @@ sim_js_list <- nimbleList(
     # -------------------------------------------------------------------------
     registerDistributions(list(
       dJSUndet_ms = list(
-        BUGSdist = "dJSUndet_ms(nu, init, probObs, probTrans)",
-        Rdist = "dJSUndet_ms(nu, init, probObs, probTrans)",
+        BUGSdist = "dJSUndet_ms(Nu, init, probObs, probTrans)",
+        Rdist = "dJSUndet_ms(Nu, init, probObs, probTrans)",
         discrete = TRUE,
         types = c('value = double(2)',
-                  'nu = double(0)',
+                  'Nu = double(0)',
                   'init = double(1)',
                   'probObs = double(3)',
                   'probTrans = double(3)'),
@@ -239,11 +246,11 @@ sim_js_list <- nimbleList(
 
     registerDistributions(list(
       dJSUndet_binom = list(
-        BUGSdist = "dJSUndet_binom(nu, init, prob, size, probTrans)",
-        Rdist = "dJSUndet_binom(nu, init, prob, size, probTrans)",
+        BUGSdist = "dJSUndet_binom(Nu, init, prob, size, probTrans)",
+        Rdist = "dJSUndet_binom(Nu, init, prob, size, probTrans)",
         discrete = TRUE,
         types = c('value = double(2)',
-                  'nu = double(0)',
+                  'Nu = double(0)',
                   'init = double(1)',
                   'prob = double(2)',
                   'size = double(1)',
@@ -254,27 +261,13 @@ sim_js_list <- nimbleList(
 
     registerDistributions(list(
       dJSUndet_pois = list(
-        BUGSdist = "dJSUndet_pois(nu, init, rate, probTrans)",
-        Rdist = "dJSUndet_pois(nu, init, rate, probTrans)",
+        BUGSdist = "dJSUndet_pois(Nu, init, rate, probTrans)",
+        Rdist = "dJSUndet_pois(Nu, init, rate, probTrans)",
         discrete = TRUE,
         types = c('value = double(2)',
-                  'nu = double(0)',
+                  'Nu = double(0)',
                   'init = double(1)',
                   'rate = double(2)',
-                  'probTrans = double(3)'),
-        mixedSizes = TRUE,
-        pqAvail = FALSE)), verbose = FALSE
-    )
-
-    registerDistributions(list(
-      dJSUndet_mark = list(
-        BUGSdist = "dJSUndet_mark(nu, init, prob, probTrans)",
-        Rdist = "dJSUndet_mark(nu, init, prob, probTrans)",
-        discrete = TRUE,
-        types = c('value = double(2)',
-                  'nu = double(0)',
-                  'init = double(1)',
-                  'prob = double(2)',
                   'probTrans = double(3)'),
         mixedSizes = TRUE,
         pqAvail = FALSE)), verbose = FALSE

@@ -3,12 +3,10 @@
 \name{dhmm_js}
 \alias{dhmm_js}
 \alias{dhmm_binom}
-\alias{dhmm_pois}
 \alias{rhmm_binom}
+\alias{dhmm_pois}
 \alias{rhmm_pois}
-\alias{dhmm_mark}
-\alias{rhmm_mark}
-\title{Hidden Markov Model Distributions for Binomial, Poisson, and Marked Capture Histories}
+\title{Hidden Markov Model Distributions for Binomial and Poisson Capture Histories}
 \usage{
 dhmm_binom(x, init, prob, size, probTrans, len = 0, log = 0)
 
@@ -17,52 +15,42 @@ rhmm_binom(n, init, prob, size, probTrans, len = 0)
 dhmm_pois(x, init, rate, probTrans, len = 0, log = 0)
 
 rhmm_pois(n, init, rate, probTrans, len = 0)
-
-dhmm_mark(x, mark, init, prob, probTrans, knots, sigma_knot, len = 0, log = 0)
-
-rhmm_mark(n, mark, init, prob, probTrans, len = 0)
 }
 \arguments{
-\item{x}{Vector of observed counts or capture status for an individual across time (length `K`).}
+\item{x}{Numeric vector of observed counts or capture status for an
+individual across time (length \code{K}).}
 
-\item{init}{Vector of initial state probabilities at time `t = 1` of length `J+2`
-(where `J` is the number of intermediate active states, plus 1 initial unentered and 1 final exited state).}
+\item{init}{Numeric vector of initial state probabilities at occasion
+\code{t = 1} of length \code{J + 2} (where \code{J} is the number of
+intermediate active states, plus 1 pre-entry state and 1 post-exit state).}
 
-\item{prob}{2D array (`K x J`) containing detection probabilities for each
-intermediate/active state `J` at time `t`.}
+\item{prob}{A \code{K x J} matrix of detection probabilities for each active
+state \code{1, ..., J} at occasion \code{t}.}
 
-\item{size}{Vector of sizes (number of trials) for the binomial observation at each time (length `K`).}
+\item{size}{Numeric vector of length \code{K} giving the number of trials
+(secondary occasions) for the binomial observation at each occasion.}
 
-\item{probTrans}{Time-dependent 3D array of system state transition probabilities
-with dimensions `(J+2) x (J+2) x K` (where `J+2` is the total number of system states and `K` is number of occasions).
-`probTrans[r, s, t]` is the probability of transitioning from state `r` at time `t` to state `s` at time `t+1`.}
+\item{probTrans}{Time-dependent 3D array of state transition probabilities of
+dimensions \code{(J + 2) x (J + 2) x (K - 1)} (or \code{K}), where
+\code{probTrans[r, s, t]} is the probability of transitioning from state
+\code{r} at occasion \code{t} to state \code{s} at occasion \code{t + 1}.}
 
-\item{len}{Length of sequence `x` (`K`).}
+\item{len}{Integer length of sequence \code{x} (\code{K}).}
 
-\item{log}{Logical; if `TRUE`, log-probabilities/densities are returned.}
+\item{log}{Integer/logical; if \code{1} (\code{TRUE}), log-density is returned.}
 
-\item{n}{Number of random draws, each returning a vector of length `len`.
-Currently only `n = 1` is supported.}
+\item{n}{Integer number of random draws, each returning a vector of length
+\code{len}. Currently only \code{n = 1} is supported.}
 
-\item{rate}{2D array (`K x J`) containing Poisson detection rates for each
-intermediate/active state `J` at time `t`.}
-
-\item{mark}{Vector of continuous observations/marks across time (length `K`).}
-
-\item{knots}{Vector of knot locations/means corresponding to each intermediate state `J` (length `J`).}
-
-\item{sigma_knot}{Standard deviation for the normal distribution around the knot locations.}
+\item{rate}{A \code{K x J} matrix of Poisson detection rates for each active
+state \code{1, ..., J} at occasion \code{t}.}
 }
 \value{
-For `dhmm_*`, the likelihood (or log-likelihood if `log = TRUE`) evaluated as a numeric scalar.
-For `rhmm_*`, a numeric vector of generated values of length `len`.
-Note that `rhmm_mark` currently returns a zero vector placeholder.
-
------------------------------------------------------------------------------
-Binomial emission HMM distribution
------------------------------------------------------------------------------
+For \code{dhmm_*}, a numeric scalar giving the likelihood (or log-likelihood
+when \code{log = 1}). For \code{rhmm_*}, a numeric vector of simulated
+observations of length \code{len}.
 }
 \description{
-Density and random generation functions for Hidden Markov Model (HMM) distributions
-with binomial, Poisson, or marked continuous observation distributions.
+Density and random generation functions for Hidden Markov Model (HMM)
+distributions with binomial or Poisson observation distributions.
 }

@@ -9,19 +9,18 @@ simulate_multistate_js(N, xi, alpha, phi, psi, p)
 \arguments{
 \item{N}{Superpopulation size}
 
-\item{xi}{Vector of entry probabilities, not necessarily normalized (length = `K`).}
+\item{xi}{Vector of entry probabilities, not necessarily normalized (length = K).}
 
-\item{alpha}{A matrix of initial state assignment probabilites upon entry (dim = `J-2`x`K`). The total
-number of states including pre-birth and death is `J`.}
+\item{alpha}{A matrix of initial state assignment probabilities upon entry (dim = J x K),
+where J is the number of active states.}
 
-\item{phi}{A `J-2`x`K-1` matrix of survival probabilities for each of the `J-2` alive states}
+\item{phi}{A J x (K - 1) matrix of survival probabilities for each of the J alive states.}
 
-\item{psi}{A `J-2`x`J-2`x`K-1` array where `psi[,,t]` is the probability transition matrix between the `J-2`
-alive states.}
+\item{psi}{A J x J x (K - 1) array where psi[, , t] is the transition probability matrix
+between the J alive states from occasion t to t + 1.}
 
-\item{p}{A `J-2`x`O`x`K` array where `p[i,j,t]` is the probability of making observation `j` when the
-individual is in true state `i` on occasion `t`. The number of observation states is `O`. The observation states
-do not need to be directly related the the true states.}
+\item{p}{A J x O x K array where p[i, j, t] is the probability of recording observation j
+(1..O) when an individual in active state i is captured on occasion t.}
 }
 \description{
 Simulate Multistate Jolly-Seber Capture-Recapture Data
