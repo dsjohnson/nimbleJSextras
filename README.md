@@ -1,7 +1,13 @@
 <!-- README.md is generated from README.Rmd. Please edit that file -->
 
-# nimbleJSextras <img src="nimbleJSextras_logo.png" align="right" height="150" alt="nimbleJSextras hex sticker" />
+# nimbleJSextras
 
+## Correlated RAndom Walk Library of R functions
+
+<p float="left">
+<img src="hex_sticker/nimbleJSextras_logo.png" height="200"/>    
+<img src="hex_sticker/hex_sticker/noaa.png" height="200"/>
+</p>
 <!-- badges: start -->
 
 [![R-universe
