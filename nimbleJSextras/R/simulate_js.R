@@ -4,6 +4,7 @@
 #' @param phi A K-1 vector of survival probabilities.
 #' @param p A K vector of capture probabilities for when an individual is available for capture.
 #' @import nimble
+#' @include zzz.R
 #' @export
 simulate_js <- nimbleFunction(
   run = function(N = integer(0),

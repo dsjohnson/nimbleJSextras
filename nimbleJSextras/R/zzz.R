@@ -323,6 +323,66 @@ NULL
       )
     ), verbose = FALSE)
 
+    nimble::registerDistributions(list(
+      dJS_ms_fast = list(
+        BUGSdist = "dJS_ms_fast(xi, alpha, phi, Psi, probObs, pstar, weight, first_cap, last_cap)",
+        Rdist    = "dJS_ms_fast(xi, alpha, phi, Psi, probObs, pstar, weight, first_cap, last_cap)",
+        types    = c(
+          "value = double(2)",
+          "xi = double(1)",
+          "alpha = double(2)",
+          "phi = double(2)",
+          "Psi = double(3)",
+          "probObs = double(3)",
+          "pstar = double(0)",
+          "weight = double(1)",
+          "first_cap = double(1)",
+          "last_cap = double(1)"
+        ),
+        mixedSizes = TRUE,
+        pqAvail    = FALSE
+      )
+    ), verbose = FALSE)
+
+    nimble::registerDistributions(list(
+      dJSCond_ms_fast = list(
+        BUGSdist = "dJSCond_ms_fast(obs, weight, xi, alpha, phi, Psi, probObs, first_cap, last_cap)",
+        Rdist    = "dJSCond_ms_fast(obs, weight, xi, alpha, phi, Psi, probObs, first_cap, last_cap)",
+        types    = c(
+          "value = double(2)",
+          "obs = double(2)",
+          "weight = double(1)",
+          "xi = double(1)",
+          "alpha = double(2)",
+          "phi = double(2)",
+          "Psi = double(3)",
+          "probObs = double(3)",
+          "first_cap = double(1)",
+          "last_cap = double(1)"
+        ),
+        mixedSizes = TRUE,
+        pqAvail    = FALSE
+      )
+    ), verbose = FALSE)
+
+    nimble::registerDistributions(list(
+      dJSUndet_ms_fast = list(
+        BUGSdist = "dJSUndet_ms_fast(Nu, xi, alpha, phi, Psi, probObs)",
+        Rdist    = "dJSUndet_ms_fast(Nu, xi, alpha, phi, Psi, probObs)",
+        types    = c(
+          "value = double(2)",
+          "Nu = double(0)",
+          "xi = double(1)",
+          "alpha = double(2)",
+          "phi = double(2)",
+          "Psi = double(3)",
+          "probObs = double(3)"
+        ),
+        mixedSizes = TRUE,
+        pqAvail    = FALSE
+      )
+    ), verbose = FALSE)
+
   })
 
 }

@@ -1,8 +1,8 @@
 Package: nimbleJSextras
 Type: Package
 Title: Additional Functions and Distributions for Bayesian Inference of Jolly-Seber Models for the NIMBLE Package
-Version: 0.1.9012
-Date: December 12, 2026
+Version: 0.1.9014
+Date: December 16, 2026
 Authors@R: c(
     person(
       "Devin", "Johnson",
@@ -12,8 +12,35 @@ Authors@R: c(
   )
 Description: This package provides functions and simulation capability for modeling 
   and testing code when analyzing capture-recapture data using Jolly-Seber type models. 
-Imports: nimble, nimbleEcology, methods
+Depends: nimble
+Imports: nimbleEcology, methods
 License: CC0
 Encoding: UTF-8
 LazyData: true
 Config/roxygen2/version: 8.1.1
+Suggests: 
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3
+Collate: 
+    'hmm_dists.R'
+    'JS_dists.R'
+    'collapse_ch.R'
+    'sample_det.R'
+    'cond_dist.R'
+    'count_active_obs.R'
+    'sample_det_ms_fast.R'
+    'dJSCond_ms_fast.R'
+    'sample_undet_ms_fast.R'
+    'dJSUndet_ms_fast.R'
+    'dJS_ms_fast.R'
+    'iar_funcs.R'
+    'loading_funcs.R'
+    'marked_JS_helpers.R'
+    'matPow.R'
+    'prep_ms_fast.R'
+    'sample_undet.R'
+    'zzz.R'
+    'simulate_js.R'
+    'simulate_mix.R'
+    'simulate_multistate_js.R'
+    'undet_dist.R'

@@ -9,6 +9,7 @@
 #' @param p A J x O x K array where p[i, j, t] is the probability of recording observation j
 #'   (1..O) when an individual in active state i is captured on occasion t.
 #' @import nimble
+#' @include zzz.R
 #' @export
 simulate_multistate_js <- nimbleFunction(
   run = function(N = integer(0),

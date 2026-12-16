@@ -83,6 +83,7 @@
 #' }
 #'
 #' @import nimble nimbleEcology
+#' @include hmm_dists.R
 #' @export
 dJS_ms <- nimble::nimbleFunction(
   run = function(x = double(1),    ## Observed capture (state) history

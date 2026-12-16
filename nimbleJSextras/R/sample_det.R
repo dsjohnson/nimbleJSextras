@@ -6,7 +6,7 @@
 #' State codes follow \code{1} = unentered (pre-entry), \code{2:(J + 1)} = active
 #' states \code{1:J}, and \code{J + 2} = exited/dead.
 #'
-#' @aliases sample_det sample_det_ms sample_det_binom sample_det_pois sample_det_mark_fast
+#' @aliases sample_det sample_det_ms sample_det_binom sample_det_pois sample_det_mark_fast sample_det_ms_fast sample_det_traj_ms_fast
 #' @name sample_det
 #'
 #' @param x Vector of observed counts or capture status for an individual across time
@@ -24,6 +24,9 @@
 #'   intermediate/active state \code{1:J} at time \code{t}.
 #' @param size Vector of sizes (number of trials) for the binomial observation at each
 #'   time (length \code{K}).
+#' @param weight Numeric vector of length \code{n_hist} giving the multiplicity
+#'   (frequency) of each capture history row in \code{x} (used in
+#'   \code{sample_det_ms_fast}).
 #' @param rate 2D array (\code{K x J}) containing Poisson detection rates for each
 #'   intermediate/active state \code{1:J} at time \code{t}.
 #' @param xi Vector of unconditional entry probabilities across occasions (length \code{K}).

@@ -24,6 +24,9 @@
 #' @param prob 2D matrix (\code{K x J}) of active-state detection probabilities.
 #' @param size Vector of binomial trial counts across occasions of length \code{K}.
 #' @param rate 2D matrix (\code{K x J}) of Poisson detection rates.
+#' @param weight Numeric vector of length \code{n_hist} giving the multiplicity
+#'   (frequency) of each capture history row in \code{x} (used in
+#'   \code{sample_det_ms_fast}).
 #' @param xi Vector of unconditional entry probabilities across occasions of length \code{K}.
 #' @param alpha 2D matrix (\code{K x J}) of active-state entrance probabilities at each occasion.
 #' @param phi 2D matrix (\code{(K - 1) x J}) of active-state survival probabilities across intervals.
@@ -46,6 +49,7 @@
 #'   length \code{K}; \code{rJSCond_mark_fast} returns an \code{n_obs x K} numeric matrix of
 #'   sampled latent states in \code{1:(J + 2)}.
 #'
+#' @include sample_det.R
 #' @export
 #' @import nimble
 dJSCond_ms <- nimbleFunction(
