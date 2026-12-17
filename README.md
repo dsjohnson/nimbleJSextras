@@ -2,8 +2,8 @@
 
 # nimbleJSextras
 
-<p float="left">
-<img src="hex_sticker/nimbleJSextras_logo.png" height="300"/>    
+<p float="center">
+<img src="hex_sticker/nimbleJSextras_logo.png" height="300"/>        
 <img src="hex_sticker/noaa.png" height="300"/>
 </p>
 <!-- badges: start -->
@@ -64,11 +64,8 @@ Or install the development version directly from GitHub using `remotes`:
 
 ``` r
 # install.packages("remotes")
-remotes::install_github("dsjohnson/nimbleJSextras")
+remotes::install_github("dsjohnson/nimbleJSextras/nimbleJSextras")
 ```
-
-*(Note: If the package lives in a subdirectory of your repository
-branch, use `'dsjohnson/nimbleJSextras/nimbleJSextras'`.)*
 
 ------------------------------------------------------------------------
 

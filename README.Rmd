@@ -16,9 +16,9 @@ knitr::opts_chunk$set(
 
 # nimbleJSextras 
 
-<p float="left">
+<p float="center">
   <img src="hex_sticker/nimbleJSextras_logo.png" height="300"/> 
-  &nbsp; &nbsp;
+  &nbsp; &nbsp; &nbsp; &nbsp;
   <img src="hex_sticker/noaa.png" height="300"/>
 </p>
 
@@ -55,10 +55,9 @@ Or install the development version directly from GitHub using `remotes`:
 
 ```{r, eval = FALSE}
 # install.packages("remotes")
-remotes::install_github("dsjohnson/nimbleJSextras")
+remotes::install_github("dsjohnson/nimbleJSextras/nimbleJSextras")
 ```
 
-*(Note: If the package lives in a subdirectory of your repository branch, use `'dsjohnson/nimbleJSextras/nimbleJSextras'`.)*
 
 ---
 
