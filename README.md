@@ -5,7 +5,7 @@
 <p float="center>
 <img src="hex_sticker/nimbleJSextras_logo.png" height="250" align="middle"/>
        
-<img src="hex_sticker/noaa_fisheries.png" height="200" align="middle"/>
+<img src="hex_sticker/noaa_fisheries.png" height="150" align="middle"/>
 </p>
 <!-- badges: start -->
 
