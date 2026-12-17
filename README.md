@@ -1,11 +1,11 @@
 <!-- README.md is generated from README.Rmd. Please edit that file -->
 
-# nimbleJSextras
+# nimbleJSextras: For Bayesian Inference of Jolly-Seber Models in NIMBLE
 
 <p align="center">
-<img src="hex_sticker/nimbleJSextras_logo.png" height="250" align="middle"/>
-       
-<img src="hex_sticker/noaa_fisheries.png" height="175" align="middle"/>
+  <img src="hex_sticker/nimbleJSextras_logo.png" height="250" align="middle"/> 
+  &nbsp; &nbsp; &nbsp; &nbsp;
+  <img src="hex_sticker/noaa_fisheries.png" height="175" align="middle"/>
 </p>
 <!-- badges: start -->
 
