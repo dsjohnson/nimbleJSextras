@@ -3,7 +3,7 @@
 # nimbleJSextras
 
 <p float="center">
-<img src="hex_sticker/nimbleJSextras_logo.png" height="200"/>        
+<img src="hex_sticker/nimbleJSextras_logo.png" height="250"/>        
 <img src="hex_sticker/noaa.png" height="200"/>
 </p>
 <!-- badges: start -->

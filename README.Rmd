@@ -17,7 +17,7 @@ knitr::opts_chunk$set(
 # nimbleJSextras 
 
 <p float="center">
-  <img src="hex_sticker/nimbleJSextras_logo.png" height="200"/> 
+  <img src="hex_sticker/nimbleJSextras_logo.png" height="250"/> 
   &nbsp; &nbsp; &nbsp; &nbsp;
   <img src="hex_sticker/noaa.png" height="200"/>
 </p>
