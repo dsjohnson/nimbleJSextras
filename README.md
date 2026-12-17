@@ -3,9 +3,9 @@
 # nimbleJSextras: For Bayesian Inference of Jolly-Seber Models in NIMBLE
 
 <p align="center">
-  <img src="hex_sticker/nimbleJSextras_logo.png" height="250" align="middle"/> 
+  <img src="logo/nimbleJSextras_logo.png" height="250" align="middle"/> 
   &nbsp; &nbsp; &nbsp; &nbsp;
-  <img src="hex_sticker/noaa_fisheries.png" height="175" align="middle"/>
+  <img src="logo/noaa_fisheries.png" height="175" align="middle"/>
 </p>
 <!-- badges: start -->
 
@@ -387,6 +387,8 @@ directory:
 ------------------------------------------------------------------------
 
 ## Disclaimer
+
+<img src="logo/noaa_fisheries.png" alt="NOAA Fisheries" width="160" />
 
 *This software package is developed and maintained by scientists at the
 NOAA Fisheries Pacific Islands Fisheries Science Center and should be
