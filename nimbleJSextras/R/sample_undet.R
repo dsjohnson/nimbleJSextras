@@ -50,34 +50,51 @@ sample_undet_ms <- nimble::nimbleFunction(
                  probObs = double(3),    # Emission probabilities
                  probTrans = double(3)   # Transition probabilities
   ) {
+    returnType(double(2))
     n_states <- dim(probTrans)[1]
     K <- dim(probObs)[3]
-    alpha <- matrix(0, nrow = K, ncol = n_states)
-    sampled_states <- matrix(0, n_states, K)
-    S <- matrix(0, n_states, n_states)
+    sampled_states <- nimMatrix(0.0, nrow = n_states, ncol = K)
+    if (n <= 0) {
+      return(sampled_states)
+    }
+
+    alpha <- nimMatrix(0.0, nrow = K, ncol = n_states)
+    draw_k <- nimNumeric(value = 0.0, length = n_states)
+
     # ---- Forward Pass ----
     for (t in 1:K) {
       if (t == 1) {
         alpha[t, ] <- init * probObs[, 1, t]
       } else {
-        alpha[t, ] <- (alpha[t - 1, ] %*% probTrans[, , t - 1]) * probObs[, 1, t]
+        alpha[t, ] <- (alpha[t - 1, ] %*% probTrans[, , t - 1])[1, ] * probObs[, 1, t]
       }
-      alpha[t, ] <- alpha[t, ] / sum(alpha[t, ])
+      s_alpha <- sum(alpha[t, ])
+      if (s_alpha > 0.0) {
+        alpha[t, ] <- alpha[t, ] / s_alpha
+      }
     }
+
     # ---- Backward Sampling ----
     sampled_states[, K] <- rmulti(1, n, alpha[K, ])
-    for (t in 1:(K - 1)) {
-      rev_t <- K - t
-      for (k in 1:n_states) {
-        back_probs <- probTrans[, k, rev_t] * alpha[rev_t, ]
-        back_probs <- back_probs / sum(back_probs)
-        S[, k] <- rmulti(1, sampled_states[k, rev_t + 1], back_probs)
-      }
-      for (k in 1:n_states) {
-        sampled_states[k, rev_t] <- sum(S[k, ])
+    if (K >= 2) {
+      for (t in 1:(K - 1)) {
+        rev_t <- K - t
+        for (k in 1:n_states) {
+          n_next <- sampled_states[k, rev_t + 1]
+          if (n_next > 0.0) {
+            back_probs <- probTrans[, k, rev_t] * alpha[rev_t, ]
+            s_bp <- sum(back_probs)
+            if (s_bp > 0.0) {
+              back_probs <- back_probs / s_bp
+              draw_k <- rmulti(1, n_next, back_probs)
+              for (r in 1:n_states) {
+                sampled_states[r, rev_t] <- sampled_states[r, rev_t] + draw_k[r]
+              }
+            }
+          }
+        }
       }
     }
-    returnType(double(2))
     return(sampled_states)
   }
 )
@@ -95,37 +112,54 @@ sample_undet_binom <- nimble::nimbleFunction(
                  size = double(1),
                  probTrans = double(3)   # Transition probabilities
   ) {
+    returnType(double(2))
     n_states <- length(init)
     K <- dim(prob)[1]
     J <- dim(prob)[2]
-    alpha <- matrix(0, nrow = K, ncol = n_states)
-    sampled_states <- matrix(0, n_states, K)
-    S <- matrix(0, n_states, n_states)
+    sampled_states <- nimMatrix(0.0, nrow = n_states, ncol = K)
+    if (n <= 0) {
+      return(sampled_states)
+    }
+
+    alpha <- nimMatrix(0.0, nrow = K, ncol = n_states)
     Pdiag <- nimNumeric(value = 1.0, length = n_states)
+    draw_k <- nimNumeric(value = 0.0, length = n_states)
+
     # ---- Forward Pass ----
     for (t in 1:K) {
-      for (k in 1:J) Pdiag[k + 1] <- (1 - prob[t, k])^size[t]
+      for (k in 1:J) Pdiag[k + 1] <- (1.0 - prob[t, k])^size[t]
       if (t == 1) {
         alpha[t, ] <- init * Pdiag
       } else {
-        alpha[t, ] <- (alpha[t - 1, ] %*% probTrans[, , t - 1]) * Pdiag
+        alpha[t, ] <- (alpha[t - 1, ] %*% probTrans[, , t - 1])[1, ] * Pdiag
       }
-      alpha[t, ] <- alpha[t, ] / sum(alpha[t, ])
+      s_alpha <- sum(alpha[t, ])
+      if (s_alpha > 0.0) {
+        alpha[t, ] <- alpha[t, ] / s_alpha
+      }
     }
+
     # ---- Backward Sampling ----
     sampled_states[, K] <- rmulti(1, n, alpha[K, ])
-    for (t in 1:(K - 1)) {
-      rev_t <- K - t
-      for (k in 1:n_states) {
-        back_probs <- probTrans[, k, rev_t] * alpha[rev_t, ]
-        back_probs <- back_probs / sum(back_probs)
-        S[, k] <- rmulti(1, sampled_states[k, rev_t + 1], back_probs)
-      }
-      for (k in 1:n_states) {
-        sampled_states[k, rev_t] <- sum(S[k, ])
+    if (K >= 2) {
+      for (t in 1:(K - 1)) {
+        rev_t <- K - t
+        for (k in 1:n_states) {
+          n_next <- sampled_states[k, rev_t + 1]
+          if (n_next > 0.0) {
+            back_probs <- probTrans[, k, rev_t] * alpha[rev_t, ]
+            s_bp <- sum(back_probs)
+            if (s_bp > 0.0) {
+              back_probs <- back_probs / s_bp
+              draw_k <- rmulti(1, n_next, back_probs)
+              for (r in 1:n_states) {
+                sampled_states[r, rev_t] <- sampled_states[r, rev_t] + draw_k[r]
+              }
+            }
+          }
+        }
       }
     }
-    returnType(double(2))
     return(sampled_states)
   }
 )
@@ -142,37 +176,54 @@ sample_undet_pois <- nimble::nimbleFunction(
                  rate = double(2),
                  probTrans = double(3)   # Transition probabilities
   ) {
+    returnType(double(2))
     n_states <- length(init)
     K <- dim(rate)[1]
     J <- dim(rate)[2]
-    alpha <- matrix(0, nrow = K, ncol = n_states)
-    sampled_states <- matrix(0, n_states, K)
-    S <- matrix(0, n_states, n_states)
+    sampled_states <- nimMatrix(0.0, nrow = n_states, ncol = K)
+    if (n <= 0) {
+      return(sampled_states)
+    }
+
+    alpha <- nimMatrix(0.0, nrow = K, ncol = n_states)
     Pdiag <- nimNumeric(value = 1.0, length = n_states)
+    draw_k <- nimNumeric(value = 0.0, length = n_states)
+
     # ---- Forward Pass ----
     for (t in 1:K) {
       Pdiag[2:(J + 1)] <- exp(-rate[t, ])
       if (t == 1) {
         alpha[t, ] <- init * Pdiag
       } else {
-        alpha[t, ] <- (alpha[t - 1, ] %*% probTrans[, , t - 1]) * Pdiag
+        alpha[t, ] <- (alpha[t - 1, ] %*% probTrans[, , t - 1])[1, ] * Pdiag
       }
-      alpha[t, ] <- alpha[t, ] / sum(alpha[t, ])
+      s_alpha <- sum(alpha[t, ])
+      if (s_alpha > 0.0) {
+        alpha[t, ] <- alpha[t, ] / s_alpha
+      }
     }
+
     # ---- Backward Sampling ----
     sampled_states[, K] <- rmulti(1, n, alpha[K, ])
-    for (t in 1:(K - 1)) {
-      rev_t <- K - t
-      for (k in 1:n_states) {
-        back_probs <- probTrans[, k, rev_t] * alpha[rev_t, ]
-        back_probs <- back_probs / sum(back_probs)
-        S[, k] <- rmulti(1, sampled_states[k, rev_t + 1], back_probs)
-      }
-      for (k in 1:n_states) {
-        sampled_states[k, rev_t] <- sum(S[k, ])
+    if (K >= 2) {
+      for (t in 1:(K - 1)) {
+        rev_t <- K - t
+        for (k in 1:n_states) {
+          n_next <- sampled_states[k, rev_t + 1]
+          if (n_next > 0.0) {
+            back_probs <- probTrans[, k, rev_t] * alpha[rev_t, ]
+            s_bp <- sum(back_probs)
+            if (s_bp > 0.0) {
+              back_probs <- back_probs / s_bp
+              draw_k <- rmulti(1, n_next, back_probs)
+              for (r in 1:n_states) {
+                sampled_states[r, rev_t] <- sampled_states[r, rev_t] + draw_k[r]
+              }
+            }
+          }
+        }
       }
     }
-    returnType(double(2))
     return(sampled_states)
   }
 )
@@ -290,6 +341,7 @@ sample_undet_mark_fast <- nimble::nimbleFunction(
             if (sum_w > 0.0) {
               for (idx in 1:(J + 1)) w_act[idx] <- w_act[idx] / sum_w
             } else {
+              for (idx in 1:(J + 1)) w_act[idx] <- 0.0
               w_act[1] <- 1.0
             }
             draw_act <- rmulti(1, size = n_act_j, prob = w_act)
@@ -314,6 +366,7 @@ sample_undet_mark_fast <- nimble::nimbleFunction(
           if (sum_d > 0.0) {
             for (idx in 1:(J + 1)) w_dead[idx] <- w_dead[idx] / sum_d
           } else {
+            for (idx in 1:(J + 1)) w_dead[idx] <- 0.0
             w_dead[J + 1] <- 1.0
           }
           draw_dead <- rmulti(1, size = n_dead_next, prob = w_dead)
