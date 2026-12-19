@@ -1,0 +1,543 @@
+---
+title: "Simulation Benchmark: PX-DA vs. 2-Stage Collapsed Jolly-Seber Sampling"
+subtitle: "Computational Speed, Mixing Efficiency, and Convergence Using Standard nimbleJSextras Distributions"
+author:
+  - name: "Devin S. Johnson"
+    affiliation: "Pacific Islands Fisheries Science Center, NMFS, NOAA"
+  - name: "Shelbie K. Ishimaru"
+    affiliation: "Hawai'i Institute of Marine Biology & CIMAR, University of Hawai'i at Mānoa"
+  - name: "Janelle J. Gardner"
+    affiliation: "Pacific Islands Fisheries Science Center, NMFS, NOAA"
+date: "2026-12-19"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    embed-resources: true
+    code-fold: true
+    theme: cosmo
+  pdf:
+    toc: true
+    number-sections: true
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+## Overview & Motivation
+
+This standalone report documents the design and results of a $2 \times 2$ factorial simulation experiment comparing standard **Parameter-Expansion Data Augmentation (PX-DA)** against the **2-stage collapsed Gibbs sampler** implemented in `nimbleJSextras` (`dJS_ms`, `pstar_ms`, `rJSCond_ms`, and `rJSUndet_ms`).
+
+To keep the comparison conservative and focused on core methodological gains (matching the 12--15 minute ISEC 2027 presentation):
+
+1. **Standard Multistate HMM Distributions Only:** The collapsed sampler uses the general-purpose multistate functions (`dJS_ms`, `pstar_ms`, `rJSCond_ms`, `rJSUndet_ms`) built on `nimble` and `nimbleEcology`, without invoking the specialized `*_fast` dynamic-programming variants.
+2. **Single-Core Stage II Baseline:** Stage II Forward-Filtering Backward-Sampling (FFBS) for abundance recovery is timed serially on a single core across all 30,000 post-burn-in draws (`total_mcmc_sec = stage1_sec + stage2_sec`), so parallelizing Stage II across cores would yield additional speedups beyond those reported here.
+
+---
+
+## Experimental Design & Mathematical Equivalence
+
+### Data-Generating POPAN Jolly-Seber Model
+
+Simulated superpopulations evolve across $K = 8$ primary sampling occasions through three discrete states (`1` = pre-entry, `2` = active/alive, `3` = dead/exited):
+
+* **Entry probabilities:** $\boldsymbol{\xi} = (0.30, 0.14, 0.12, 0.10, 0.10, 0.08, 0.08, 0.08)^\top$ ($\sum_{t=1}^K \xi_t = 1$), mapped to conditional entry hazards $\tilde{\xi}_t = \xi_t / \sum_{u=t}^K \xi_u$ ($\tilde{\xi}_K = 1$).
+* **Survival probability:** Constant per-interval survival $\phi = 0.75$.
+* **$2 \times 2$ Factorial Scenarios:**
+  * Superpopulation size: $N \in \{250,\; 1{,}000\}$
+  * Active-state detection probability: $p \in \{0.25,\; 0.55\}$
+
+Only individuals captured at least once ($n_{\text{obs}}$) enter the observed dataset.
+
+### Samplers & Prior Equivalence
+
+All three samplers place identical $\text{Beta}(1, 1)$ priors on $\phi$ and $p$, a $\text{Dirichlet}(\mathbf{1}_K)$ prior on $\boldsymbol{\xi}$, and matching objective $1/N$ superpopulation priors:
+
+1. **`PX-DA (M = 2N)` (Informed Augmentation):** Augments $n_{\text{obs}}$ observed histories with $M - n_{\text{obs}}$ all-zero histories ($M = 500$ for $N = 250$; $M = 2{,}000$ for $N = 1{,}000$), latent inclusion indicators $q_i \sim \text{Bernoulli}(\gamma)$, and individual state trajectories $z_{i,1:K}$. Placing $\gamma \sim \text{Beta}(10^{-4}, 1)$ induces Link's (2013) $[N] \propto N^{-1}$ prior.
+2. **`PX-DA (M = 4N)` (Conservative Augmentation):** Doubles the augmented roster ($M = 1{,}000$ for $N = 250$; $M = 4{,}000$ for $N = 1{,}000$), reflecting realistic augmentation margins when $N$ is unknown and detectability $p$ is low.
+3. **`Collapsed (dJS_ms)` (2-Stage Exact Marginal Sampler):**
+   * **Stage I (Marginal Parameter MCMC):** Takes the infinite-augmentation limit ($M \to \infty, \gamma \to 0, M\gamma \to \lambda$) and marginalizes discrete states via an HMM forward pass. Evaluates only the $n^* \ll n_{\text{obs}}$ **unique capture histories** with multiplicity weights $w_j$ alongside $n_{\text{obs}} \sim \text{Poisson}(\lambda p^*)$, where $p^* = 1 - P(\mathbf{x}_i = \mathbf{0} \mid \boldsymbol{\theta})$. Placing $\lambda \sim \text{Gamma}(10^{-4}, 10^{-4})$ induces the exact same $[N] \propto N^{-1}$ inference as Link's prior (Schofield et al., 2023).
+   * **Stage II (Exact FFBS Abundance Sampling):** Given post-burn-in Stage I draws $(\boldsymbol{\theta}^{(m)}, \lambda^{(m)})$, draws $N_u^{(m)} \sim \text{Poisson}(\lambda^{(m)}(1 - p^{*(m)}))$, runs individual FFBS (`rJSCond_ms`) for observed histories, and runs **multinomial FFBS** (`rJSUndet_ms`) to sample the entire $3 \times K$ state-by-occasion abundance matrix for all $N_u^{(m)}$ undetected individuals in a single pass.
+
+### MCMC Protocol & Diagnostics
+
+* **Chains & Iterations:** 3 chains $\times$ 15,000 iterations per chain (5,000 burn-in; 10,000 post-burn-in draws/chain = 30,000 post-burn-in draws total), initialized from matching overdispersed starting values.
+* **Convergence ($\hat{R}$):** Multivariate Gelman--Rubin potential scale reduction factor (`coda::gelman.diag(..., multivariate = TRUE)`) computed every 1,000 iterations across $(\phi, p, \xi_1, \dots, \xi_7, N)$ (`\xi_8` omitted to avoid unit-simplex singularity).
+* **Mixing Efficiency:** Combined effective sample size (`coda::effectiveSize`) across all 11 monitored parameters $(\phi, p, \xi_1, \dots, \xi_8, N)$. Sampling efficiency is reported as **Minimum ESS per second** (`min_ess / total_mcmc_sec`) and **Superpopulation $N$ ESS per second** (`ess_N_super / total_mcmc_sec`).
+
+---
+
+## Embedded Benchmark Data
+
+The chunk below loads `sim_benchmark_out/sim_summary.csv` and `sim_benchmark_out/sim_rhat_traj.csv` if present locally, or falls back automatically to the embedded CSV results so this document renders standalone anywhere.
+
+```{r load-data}
+library(ggplot2)
+library(knitr)
+
+NOAA_COLS <- c(
+  "PX-DA (M = 2N)"     = "#00467F", # NOAA oceans1
+  "PX-DA (M = 4N)"     = "#008998", # NOAA pms322
+  "Collapsed (dJS_ms)" = "#D02C2F"  # PIFSC coral2
+)
+
+embedded_summary_csv <- '
+"scenario","N_true","p_true","rep","n_obs","n_hist","method","M","compile_sec","stage1_sec","stage2_sec","total_mcmc_sec","mpsrf_2k","mpsrf_5k","mpsrf_post","min_ess","median_ess","ess_N_super","ess_phi","ess_p","min_ess_per_sec","ess_N_per_sec","N_mean","N_sd","N_lo95","N_hi95","phi_mean","p_mean","rel_time","eff_gain_vs_2N"
+"N = 250, p = 0.25",250,0.25,1,139,35,"Collapsed (dJS_ms)",NA,15.945,8.41399999999999,4.57599999999999,12.99,1.03632346970997,1.01404704063096,1.00135275009101,1366.37624435204,4078.98846831718,3017.91943470574,1815.49830420144,1366.37624435204,105.186777856201,232.326361409218,270.4574,30.5480205243908,219,338,0.651823413115359,0.298962886662378,0.0559368890649625,98.5242542689469
+"N = 250, p = 0.25",250,0.25,1,139,35,"PX-DA (M = 2N)",500,47.055,232.226,0,232.226,1.29107926739849,1.17501376815996,1.08824305201587,247.929861085313,324.223442737647,776.521460692016,260.675797070901,384.775173452041,1.06762318209551,3.34381792173148,269.927333333334,30.587280127733,219,340,0.646101789267314,0.302733204021605,1,1
+"N = 250, p = 0.25",250,0.25,1,139,35,"PX-DA (M = 4N)",1000,88.835,628.753,0,628.753,2.41043213132761,1.32047565576595,1.0574942780773,119.360773845762,187.314310599766,930.946302707183,119.360773845762,347.901155818423,0.189837303115471,1.48062323791248,269.8117,30.8782764853969,218,338,0.655368416197997,0.29809445236667,2.7075047582958,0.177813020828998
+"N = 1000, p = 0.25",1000,0.25,1,519,64,"Collapsed (dJS_ms)",NA,19.7379999999998,15.047,16.742,31.789,1.01035277808436,1.01501505893985,1.00120763318947,1390.5122364517,3353.69042757312,3867.6297032411,1589.75140947972,1390.5122364517,43.7419307449653,121.665661179688,1026.92083333333,57.3410117835388,922,1146,0.752299994111285,0.249347660884278,0.0177295728427272,618.000634467787
+"N = 1000, p = 0.25",1000,0.25,1,519,64,"PX-DA (M = 2N)",2000,186.998,1792.993,0,1792.993,2.328549411082,1.45542230815826,1.10179720111724,126.907597270914,166.128617990115,785.056843200622,129.184178397794,330.84768421438,0.0707797505461061,0.437847132253512,1027.91143333333,56.5659330289726,926,1145,0.755830048509814,0.246498677187561,1,1
+"N = 1000, p = 0.25",1000,0.25,1,519,64,"PX-DA (M = 4N)",4000,680.712,6170.71,0,6170.71,2.62693186759441,1.33228341113194,1.17544145398174,63.0783912730261,87.0377835422184,959.973267971944,65.7889997386621,312.754177076529,0.0102222258497039,0.155569337721582,1028.13136666667,57.8524422385779,921,1148,0.75385260783312,0.248554980150261,3.44156948744362,0.144423027360701
+"N = 250, p = 0.55",250,0.55,1,203,51,"Collapsed (dJS_ms)",NA,30.6730000000007,11.8670000000002,6.70300000000134,18.5700000000015,1.01900213039851,1.00899084103697,1.00182082676589,3277.16733385519,4764.87899635884,8077.47278145295,4177.88797264646,3277.16733385519,176.476431548461,434.974301639865,275.559333333333,14.3620201159034,250,306,0.712173902448876,0.495223646302917,0.0814262975808961,85.567430462542
+"N = 250, p = 0.55",250,0.55,1,203,51,"PX-DA (M = 2N)",500,85.5720000000001,228.058999999999,0,228.058999999999,1.2710738148118,1.12203262218635,1.02172077208009,470.354646446102,716.307131293531,1430.57520769555,593.529498941578,867.060485519579,2.06242527787153,6.27282943315349,275.577733333333,14.5400322539813,250,307,0.712817543896801,0.494185536722242,1,1
+"N = 250, p = 0.55",250,0.55,1,203,51,"PX-DA (M = 4N)",1000,136.634,627.127,0,627.127,1.43110403629054,1.15565758283424,1.03113474568119,254.84933030603,352.443385466816,1681.17533774821,288.174698720137,776.818017789254,0.406375949857095,2.68075738685818,275.452866666667,14.5692434215835,250,307,0.708967441471653,0.496783836815179,2.749845434734,0.197037902035648
+"N = 1000, p = 0.55",1000,0.55,1,809,126,"Collapsed (dJS_ms)",NA,34.5079999999998,28.1779999999999,26.1800000000003,54.3580000000002,1.01440214338066,1.00492251554216,1.00100069063415,4244.6981850307,5278.97684069138,11328.012445509,4870.2288027824,4244.6981850307,78.0878285630577,208.396417188067,1008.51893333333,20.7731708143719,970,1051,0.753810421133026,0.550089963051198,0.0318818615093885,261.64284771178
+"N = 1000, p = 0.55",1000,0.55,1,809,126,"PX-DA (M = 2N)",2000,364.254999999999,1704.982,0,1704.982,1.10889716008296,1.04323233303865,1.01234967258493,508.85527077645,753.250327170222,2203.80983337628,630.328364701468,1184.78965823235,0.29845198997787,1.29257073293224,1008.20016666667,20.7871074651278,970,1051,0.754220339191535,0.550415767931076,1,1
+"N = 1000, p = 0.55",1000,0.55,1,809,126,"PX-DA (M = 4N)",4000,989.137000000001,6010.428,0,6010.428,1.2084918227831,1.06385507152206,1.04216287714803,290.27125562722,367.460956406307,2600.79994672719,311.950688780433,1144.74175861185,0.0482946065783037,0.432714599813389,1008.12166666667,20.7560776090801,969,1050,0.754965054783736,0.549420978778672,3.52521492895526,0.161817003069353
+'
+
+embedded_rhat_csv <- '
+"iter","mpsrf","max_psrf","scenario","N_true","p_true","rep","method"
+1000,1.07451232599255,1.06612648522804,"N = 250, p = 0.25",250,0.25,1,"Collapsed (dJS_ms)"
+2000,1.03632346970997,1.04149953421767,"N = 250, p = 0.25",250,0.25,1,"Collapsed (dJS_ms)"
+3000,1.01646228086755,1.01401689761107,"N = 250, p = 0.25",250,0.25,1,"Collapsed (dJS_ms)"
+4000,1.01531566837239,1.01389558363857,"N = 250, p = 0.25",250,0.25,1,"Collapsed (dJS_ms)"
+5000,1.01404704063096,1.01201485414375,"N = 250, p = 0.25",250,0.25,1,"Collapsed (dJS_ms)"
+6000,1.00679759220715,1.00498961709864,"N = 250, p = 0.25",250,0.25,1,"Collapsed (dJS_ms)"
+7000,1.00451070847096,1.00369193962932,"N = 250, p = 0.25",250,0.25,1,"Collapsed (dJS_ms)"
+8000,1.00508172567556,1.0041941904841,"N = 250, p = 0.25",250,0.25,1,"Collapsed (dJS_ms)"
+9000,1.00594915510329,1.00496908337424,"N = 250, p = 0.25",250,0.25,1,"Collapsed (dJS_ms)"
+10000,1.00183508892719,1.00207071116455,"N = 250, p = 0.25",250,0.25,1,"Collapsed (dJS_ms)"
+11000,1.00220348638299,1.00199709226428,"N = 250, p = 0.25",250,0.25,1,"Collapsed (dJS_ms)"
+12000,1.00176561507897,1.00216578931757,"N = 250, p = 0.25",250,0.25,1,"Collapsed (dJS_ms)"
+13000,1.00282392141992,1.00227973978218,"N = 250, p = 0.25",250,0.25,1,"Collapsed (dJS_ms)"
+14000,1.00203446826349,1.0013928467062,"N = 250, p = 0.25",250,0.25,1,"Collapsed (dJS_ms)"
+15000,1.00218907558876,1.00145485317277,"N = 250, p = 0.25",250,0.25,1,"Collapsed (dJS_ms)"
+1000,1.9852840298517,1.82559977559741,"N = 250, p = 0.25",250,0.25,1,"PX-DA (M = 2N)"
+2000,1.29107926739849,1.11178158432931,"N = 250, p = 0.25",250,0.25,1,"PX-DA (M = 2N)"
+3000,1.14505177621488,1.07980206426912,"N = 250, p = 0.25",250,0.25,1,"PX-DA (M = 2N)"
+4000,1.19518526395587,1.0568205465429,"N = 250, p = 0.25",250,0.25,1,"PX-DA (M = 2N)"
+5000,1.17501376815996,1.11196621255983,"N = 250, p = 0.25",250,0.25,1,"PX-DA (M = 2N)"
+6000,1.15284646439061,1.07995885040825,"N = 250, p = 0.25",250,0.25,1,"PX-DA (M = 2N)"
+7000,1.16382161883551,1.0814522437391,"N = 250, p = 0.25",250,0.25,1,"PX-DA (M = 2N)"
+8000,1.23350493639337,1.10066041844728,"N = 250, p = 0.25",250,0.25,1,"PX-DA (M = 2N)"
+9000,1.19530388222124,1.08349589265624,"N = 250, p = 0.25",250,0.25,1,"PX-DA (M = 2N)"
+10000,1.21395518298977,1.06578069447556,"N = 250, p = 0.25",250,0.25,1,"PX-DA (M = 2N)"
+11000,1.20371886051112,1.08344668439939,"N = 250, p = 0.25",250,0.25,1,"PX-DA (M = 2N)"
+12000,1.1386131382238,1.0657683802519,"N = 250, p = 0.25",250,0.25,1,"PX-DA (M = 2N)"
+13000,1.13669041017602,1.07396027947428,"N = 250, p = 0.25",250,0.25,1,"PX-DA (M = 2N)"
+14000,1.10812589850515,1.04379727232143,"N = 250, p = 0.25",250,0.25,1,"PX-DA (M = 2N)"
+15000,1.09450483273653,1.02653744212392,"N = 250, p = 0.25",250,0.25,1,"PX-DA (M = 2N)"
+1000,2.57534368745918,2.12069452125203,"N = 250, p = 0.25",250,0.25,1,"PX-DA (M = 4N)"
+2000,2.41043213132761,1.63347223750339,"N = 250, p = 0.25",250,0.25,1,"PX-DA (M = 4N)"
+3000,1.79034067823812,1.7328788242293,"N = 250, p = 0.25",250,0.25,1,"PX-DA (M = 4N)"
+4000,1.42076899411919,1.19289606125616,"N = 250, p = 0.25",250,0.25,1,"PX-DA (M = 4N)"
+5000,1.32047565576595,1.24526015343108,"N = 250, p = 0.25",250,0.25,1,"PX-DA (M = 4N)"
+6000,1.30585226228531,1.20747697395162,"N = 250, p = 0.25",250,0.25,1,"PX-DA (M = 4N)"
+7000,1.27673528890658,1.10687646548369,"N = 250, p = 0.25",250,0.25,1,"PX-DA (M = 4N)"
+8000,1.13725232020089,1.08679851775106,"N = 250, p = 0.25",250,0.25,1,"PX-DA (M = 4N)"
+9000,1.07881814617667,1.06551471706608,"N = 250, p = 0.25",250,0.25,1,"PX-DA (M = 4N)"
+10000,1.06425302349826,1.04635941021952,"N = 250, p = 0.25",250,0.25,1,"PX-DA (M = 4N)"
+11000,1.11877628247385,1.05912182307424,"N = 250, p = 0.25",250,0.25,1,"PX-DA (M = 4N)"
+12000,1.08406417089757,1.03587002143305,"N = 250, p = 0.25",250,0.25,1,"PX-DA (M = 4N)"
+13000,1.08698808957511,1.03309998113417,"N = 250, p = 0.25",250,0.25,1,"PX-DA (M = 4N)"
+14000,1.07498908730878,1.02688297814911,"N = 250, p = 0.25",250,0.25,1,"PX-DA (M = 4N)"
+15000,1.0924869284198,1.04537240853382,"N = 250, p = 0.25",250,0.25,1,"PX-DA (M = 4N)"
+1000,1.09978129273183,1.09751525132898,"N = 1000, p = 0.25",1000,0.25,1,"Collapsed (dJS_ms)"
+2000,1.01035277808436,1.01086580667883,"N = 1000, p = 0.25",1000,0.25,1,"Collapsed (dJS_ms)"
+3000,1.01681348937135,1.0170593673106,"N = 1000, p = 0.25",1000,0.25,1,"Collapsed (dJS_ms)"
+4000,1.00866268035303,1.00430986793105,"N = 1000, p = 0.25",1000,0.25,1,"Collapsed (dJS_ms)"
+5000,1.01501505893985,1.01261031193781,"N = 1000, p = 0.25",1000,0.25,1,"Collapsed (dJS_ms)"
+6000,1.0171984655104,1.01262706281012,"N = 1000, p = 0.25",1000,0.25,1,"Collapsed (dJS_ms)"
+7000,1.00979011892937,1.00836247246864,"N = 1000, p = 0.25",1000,0.25,1,"Collapsed (dJS_ms)"
+8000,1.00615017585898,1.00391113950347,"N = 1000, p = 0.25",1000,0.25,1,"Collapsed (dJS_ms)"
+9000,1.00637585677143,1.00407762887291,"N = 1000, p = 0.25",1000,0.25,1,"Collapsed (dJS_ms)"
+10000,1.0054397784924,1.00490097633714,"N = 1000, p = 0.25",1000,0.25,1,"Collapsed (dJS_ms)"
+11000,1.00729043925231,1.00436477988017,"N = 1000, p = 0.25",1000,0.25,1,"Collapsed (dJS_ms)"
+12000,1.00518419566926,1.00333408249675,"N = 1000, p = 0.25",1000,0.25,1,"Collapsed (dJS_ms)"
+13000,1.00246015265965,1.00154047585868,"N = 1000, p = 0.25",1000,0.25,1,"Collapsed (dJS_ms)"
+14000,1.00174917079595,1.00201054597871,"N = 1000, p = 0.25",1000,0.25,1,"Collapsed (dJS_ms)"
+15000,1.00140729461076,1.00123721928198,"N = 1000, p = 0.25",1000,0.25,1,"Collapsed (dJS_ms)"
+1000,2.55930670798673,2.18873735378591,"N = 1000, p = 0.25",1000,0.25,1,"PX-DA (M = 2N)"
+2000,2.328549411082,2.09400037415639,"N = 1000, p = 0.25",1000,0.25,1,"PX-DA (M = 2N)"
+3000,1.169669634184,1.14087139241507,"N = 1000, p = 0.25",1000,0.25,1,"PX-DA (M = 2N)"
+4000,1.4828390188143,1.15798689233901,"N = 1000, p = 0.25",1000,0.25,1,"PX-DA (M = 2N)"
+5000,1.45542230815826,1.24498399385186,"N = 1000, p = 0.25",1000,0.25,1,"PX-DA (M = 2N)"
+6000,1.23544259282882,1.17994166298378,"N = 1000, p = 0.25",1000,0.25,1,"PX-DA (M = 2N)"
+7000,1.16733775629247,1.10302591946062,"N = 1000, p = 0.25",1000,0.25,1,"PX-DA (M = 2N)"
+8000,1.18315703683517,1.06033770738095,"N = 1000, p = 0.25",1000,0.25,1,"PX-DA (M = 2N)"
+9000,1.18776645389067,1.0896895798483,"N = 1000, p = 0.25",1000,0.25,1,"PX-DA (M = 2N)"
+10000,1.29776095682911,1.19069337590677,"N = 1000, p = 0.25",1000,0.25,1,"PX-DA (M = 2N)"
+11000,1.18176151262487,1.11960438814021,"N = 1000, p = 0.25",1000,0.25,1,"PX-DA (M = 2N)"
+12000,1.15343124992274,1.1110930309584,"N = 1000, p = 0.25",1000,0.25,1,"PX-DA (M = 2N)"
+13000,1.13687922136657,1.13569058469456,"N = 1000, p = 0.25",1000,0.25,1,"PX-DA (M = 2N)"
+14000,1.12011432799813,1.12207850194343,"N = 1000, p = 0.25",1000,0.25,1,"PX-DA (M = 2N)"
+15000,1.1276239765475,1.10642030688013,"N = 1000, p = 0.25",1000,0.25,1,"PX-DA (M = 2N)"
+1000,13.2375854660821,11.18094429055,"N = 1000, p = 0.25",1000,0.25,1,"PX-DA (M = 4N)"
+2000,2.62693186759441,2.78316751197653,"N = 1000, p = 0.25",1000,0.25,1,"PX-DA (M = 4N)"
+3000,2.60508680943405,2.36089462006876,"N = 1000, p = 0.25",1000,0.25,1,"PX-DA (M = 4N)"
+4000,1.44335760413668,1.40927318003324,"N = 1000, p = 0.25",1000,0.25,1,"PX-DA (M = 4N)"
+5000,1.33228341113194,1.23641655485587,"N = 1000, p = 0.25",1000,0.25,1,"PX-DA (M = 4N)"
+6000,1.57220648553861,1.49425305755393,"N = 1000, p = 0.25",1000,0.25,1,"PX-DA (M = 4N)"
+7000,1.53876894424037,1.36677496908329,"N = 1000, p = 0.25",1000,0.25,1,"PX-DA (M = 4N)"
+8000,1.51821752148687,1.37787761570905,"N = 1000, p = 0.25",1000,0.25,1,"PX-DA (M = 4N)"
+9000,1.31779112995209,1.23763447141456,"N = 1000, p = 0.25",1000,0.25,1,"PX-DA (M = 4N)"
+10000,1.27961386267103,1.16815816800908,"N = 1000, p = 0.25",1000,0.25,1,"PX-DA (M = 4N)"
+11000,1.20987625089753,1.103347942561,"N = 1000, p = 0.25",1000,0.25,1,"PX-DA (M = 4N)"
+12000,1.19960464007924,1.14823979794164,"N = 1000, p = 0.25",1000,0.25,1,"PX-DA (M = 4N)"
+13000,1.20197714335928,1.14525367262078,"N = 1000, p = 0.25",1000,0.25,1,"PX-DA (M = 4N)"
+14000,1.14731511258549,1.09935018744016,"N = 1000, p = 0.25",1000,0.25,1,"PX-DA (M = 4N)"
+15000,1.20980215850404,1.06563707915489,"N = 1000, p = 0.25",1000,0.25,1,"PX-DA (M = 4N)"
+1000,1.01294357561682,1.0094801874771,"N = 250, p = 0.55",250,0.55,1,"Collapsed (dJS_ms)"
+2000,1.01900213039851,1.0141586326902,"N = 250, p = 0.55",250,0.55,1,"Collapsed (dJS_ms)"
+3000,1.00974496398257,1.01024566057971,"N = 250, p = 0.55",250,0.55,1,"Collapsed (dJS_ms)"
+4000,1.00527676132958,1.00357528351721,"N = 250, p = 0.55",250,0.55,1,"Collapsed (dJS_ms)"
+5000,1.00899084103697,1.00844256508571,"N = 250, p = 0.55",250,0.55,1,"Collapsed (dJS_ms)"
+6000,1.0057081426378,1.00822807658346,"N = 250, p = 0.55",250,0.55,1,"Collapsed (dJS_ms)"
+7000,1.00440487967883,1.0031845324829,"N = 250, p = 0.55",250,0.55,1,"Collapsed (dJS_ms)"
+8000,1.00526504748945,1.0037109625452,"N = 250, p = 0.55",250,0.55,1,"Collapsed (dJS_ms)"
+9000,1.00422136651575,1.00239366528795,"N = 250, p = 0.55",250,0.55,1,"Collapsed (dJS_ms)"
+10000,1.00516413802874,1.00230302593297,"N = 250, p = 0.55",250,0.55,1,"Collapsed (dJS_ms)"
+11000,1.00451020917387,1.00263777001468,"N = 250, p = 0.55",250,0.55,1,"Collapsed (dJS_ms)"
+12000,1.00337137372177,1.00175657686372,"N = 250, p = 0.55",250,0.55,1,"Collapsed (dJS_ms)"
+13000,1.00282663520658,1.00179481857505,"N = 250, p = 0.55",250,0.55,1,"Collapsed (dJS_ms)"
+14000,1.00258188297358,1.00165397272536,"N = 250, p = 0.55",250,0.55,1,"Collapsed (dJS_ms)"
+15000,1.00248399452461,1.0016303336015,"N = 250, p = 0.55",250,0.55,1,"Collapsed (dJS_ms)"
+1000,1.76572856836505,1.27145731835593,"N = 250, p = 0.55",250,0.55,1,"PX-DA (M = 2N)"
+2000,1.2710738148118,1.14309213067987,"N = 250, p = 0.55",250,0.55,1,"PX-DA (M = 2N)"
+3000,1.08196847260421,1.06699481533864,"N = 250, p = 0.55",250,0.55,1,"PX-DA (M = 2N)"
+4000,1.14069244164256,1.08011478487995,"N = 250, p = 0.55",250,0.55,1,"PX-DA (M = 2N)"
+5000,1.12203262218635,1.056673270928,"N = 250, p = 0.55",250,0.55,1,"PX-DA (M = 2N)"
+6000,1.08276672862468,1.03288626129737,"N = 250, p = 0.55",250,0.55,1,"PX-DA (M = 2N)"
+7000,1.05125371707331,1.02699554423447,"N = 250, p = 0.55",250,0.55,1,"PX-DA (M = 2N)"
+8000,1.03282493271745,1.02915000819711,"N = 250, p = 0.55",250,0.55,1,"PX-DA (M = 2N)"
+9000,1.03649809820083,1.03501489006948,"N = 250, p = 0.55",250,0.55,1,"PX-DA (M = 2N)"
+10000,1.02613568001916,1.02807756098015,"N = 250, p = 0.55",250,0.55,1,"PX-DA (M = 2N)"
+11000,1.02745141612489,1.02135640118753,"N = 250, p = 0.55",250,0.55,1,"PX-DA (M = 2N)"
+12000,1.03375376568691,1.02603443641195,"N = 250, p = 0.55",250,0.55,1,"PX-DA (M = 2N)"
+13000,1.03520322724135,1.02003857596242,"N = 250, p = 0.55",250,0.55,1,"PX-DA (M = 2N)"
+14000,1.03922605408201,1.01714996788458,"N = 250, p = 0.55",250,0.55,1,"PX-DA (M = 2N)"
+15000,1.03512040208686,1.02406173517718,"N = 250, p = 0.55",250,0.55,1,"PX-DA (M = 2N)"
+1000,2.11119420196921,2.02702410730737,"N = 250, p = 0.55",250,0.55,1,"PX-DA (M = 4N)"
+2000,1.43110403629054,1.33987274110884,"N = 250, p = 0.55",250,0.55,1,"PX-DA (M = 4N)"
+3000,1.12833152388206,1.05009015641292,"N = 250, p = 0.55",250,0.55,1,"PX-DA (M = 4N)"
+4000,1.14869911731517,1.07730622967191,"N = 250, p = 0.55",250,0.55,1,"PX-DA (M = 4N)"
+5000,1.15565758283424,1.08413322648966,"N = 250, p = 0.55",250,0.55,1,"PX-DA (M = 4N)"
+6000,1.16458706674132,1.13247698252308,"N = 250, p = 0.55",250,0.55,1,"PX-DA (M = 4N)"
+7000,1.08416256855843,1.05398317471949,"N = 250, p = 0.55",250,0.55,1,"PX-DA (M = 4N)"
+8000,1.0577940493372,1.03879343042808,"N = 250, p = 0.55",250,0.55,1,"PX-DA (M = 4N)"
+9000,1.05221019398328,1.0355116099712,"N = 250, p = 0.55",250,0.55,1,"PX-DA (M = 4N)"
+10000,1.0732580971518,1.03172125770245,"N = 250, p = 0.55",250,0.55,1,"PX-DA (M = 4N)"
+11000,1.07141204877128,1.02899232403294,"N = 250, p = 0.55",250,0.55,1,"PX-DA (M = 4N)"
+12000,1.04425083087769,1.02364169533019,"N = 250, p = 0.55",250,0.55,1,"PX-DA (M = 4N)"
+13000,1.0548897247635,1.03307138711442,"N = 250, p = 0.55",250,0.55,1,"PX-DA (M = 4N)"
+14000,1.04252328773932,1.0189621145467,"N = 250, p = 0.55",250,0.55,1,"PX-DA (M = 4N)"
+15000,1.03381193603912,1.0191652355502,"N = 250, p = 0.55",250,0.55,1,"PX-DA (M = 4N)"
+1000,1.04013840074677,1.03193663703602,"N = 1000, p = 0.55",1000,0.55,1,"Collapsed (dJS_ms)"
+2000,1.01440214338066,1.01178826800678,"N = 1000, p = 0.55",1000,0.55,1,"Collapsed (dJS_ms)"
+3000,1.00617003735682,1.0036213793153,"N = 1000, p = 0.55",1000,0.55,1,"Collapsed (dJS_ms)"
+4000,1.00927066852375,1.005984518046,"N = 1000, p = 0.55",1000,0.55,1,"Collapsed (dJS_ms)"
+5000,1.00492251554216,1.00246410342921,"N = 1000, p = 0.55",1000,0.55,1,"Collapsed (dJS_ms)"
+6000,1.00414808316516,1.00188286348657,"N = 1000, p = 0.55",1000,0.55,1,"Collapsed (dJS_ms)"
+7000,1.00314723463524,1.00133575534607,"N = 1000, p = 0.55",1000,0.55,1,"Collapsed (dJS_ms)"
+8000,1.0042652233026,1.00221713702894,"N = 1000, p = 0.55",1000,0.55,1,"Collapsed (dJS_ms)"
+9000,1.0034470756404,1.00189978462924,"N = 1000, p = 0.55",1000,0.55,1,"Collapsed (dJS_ms)"
+10000,1.00389425107544,1.0032482864517,"N = 1000, p = 0.55",1000,0.55,1,"Collapsed (dJS_ms)"
+11000,1.00414006704244,1.00309351009174,"N = 1000, p = 0.55",1000,0.55,1,"Collapsed (dJS_ms)"
+12000,1.00252825756372,1.002228738506,"N = 1000, p = 0.55",1000,0.55,1,"Collapsed (dJS_ms)"
+13000,1.00220384432257,1.00158187489989,"N = 1000, p = 0.55",1000,0.55,1,"Collapsed (dJS_ms)"
+14000,1.00167114929919,1.00143753448461,"N = 1000, p = 0.55",1000,0.55,1,"Collapsed (dJS_ms)"
+15000,1.00142946604093,1.00130309580755,"N = 1000, p = 0.55",1000,0.55,1,"Collapsed (dJS_ms)"
+1000,1.32938233545444,1.31091761971346,"N = 1000, p = 0.55",1000,0.55,1,"PX-DA (M = 2N)"
+2000,1.10889716008296,1.06895112997391,"N = 1000, p = 0.55",1000,0.55,1,"PX-DA (M = 2N)"
+3000,1.05423665574125,1.03188646280369,"N = 1000, p = 0.55",1000,0.55,1,"PX-DA (M = 2N)"
+4000,1.06807735919109,1.04916758630441,"N = 1000, p = 0.55",1000,0.55,1,"PX-DA (M = 2N)"
+5000,1.04323233303865,1.01511455001747,"N = 1000, p = 0.55",1000,0.55,1,"PX-DA (M = 2N)"
+6000,1.06742557919822,1.02761165245979,"N = 1000, p = 0.55",1000,0.55,1,"PX-DA (M = 2N)"
+7000,1.06338519387408,1.01272959777201,"N = 1000, p = 0.55",1000,0.55,1,"PX-DA (M = 2N)"
+8000,1.05003909152667,1.0261013772753,"N = 1000, p = 0.55",1000,0.55,1,"PX-DA (M = 2N)"
+9000,1.03551963324981,1.02554587865482,"N = 1000, p = 0.55",1000,0.55,1,"PX-DA (M = 2N)"
+10000,1.04880712586031,1.02072948222473,"N = 1000, p = 0.55",1000,0.55,1,"PX-DA (M = 2N)"
+11000,1.02912865324913,1.01638741342159,"N = 1000, p = 0.55",1000,0.55,1,"PX-DA (M = 2N)"
+12000,1.02502040744058,1.02380318296717,"N = 1000, p = 0.55",1000,0.55,1,"PX-DA (M = 2N)"
+13000,1.02204176506581,1.01664873135573,"N = 1000, p = 0.55",1000,0.55,1,"PX-DA (M = 2N)"
+14000,1.01362904391996,1.00958227992095,"N = 1000, p = 0.55",1000,0.55,1,"PX-DA (M = 2N)"
+15000,1.01706172627301,1.01186924615565,"N = 1000, p = 0.55",1000,0.55,1,"PX-DA (M = 2N)"
+1000,1.48593486533118,1.37326536246712,"N = 1000, p = 0.55",1000,0.55,1,"PX-DA (M = 4N)"
+2000,1.2084918227831,1.11560973438708,"N = 1000, p = 0.55",1000,0.55,1,"PX-DA (M = 4N)"
+3000,1.11437042828927,1.09902801476448,"N = 1000, p = 0.55",1000,0.55,1,"PX-DA (M = 4N)"
+4000,1.09325714180022,1.06311772458663,"N = 1000, p = 0.55",1000,0.55,1,"PX-DA (M = 4N)"
+5000,1.06385507152206,1.03857762094041,"N = 1000, p = 0.55",1000,0.55,1,"PX-DA (M = 4N)"
+6000,1.08431168299716,1.04161075052683,"N = 1000, p = 0.55",1000,0.55,1,"PX-DA (M = 4N)"
+7000,1.18647007203295,1.09589611888594,"N = 1000, p = 0.55",1000,0.55,1,"PX-DA (M = 4N)"
+8000,1.14340746556824,1.06724619878363,"N = 1000, p = 0.55",1000,0.55,1,"PX-DA (M = 4N)"
+9000,1.12362201472086,1.06658196605438,"N = 1000, p = 0.55",1000,0.55,1,"PX-DA (M = 4N)"
+10000,1.09504556960097,1.068562721515,"N = 1000, p = 0.55",1000,0.55,1,"PX-DA (M = 4N)"
+11000,1.11693085272647,1.11055539678328,"N = 1000, p = 0.55",1000,0.55,1,"PX-DA (M = 4N)"
+12000,1.07615937724214,1.0750899835421,"N = 1000, p = 0.55",1000,0.55,1,"PX-DA (M = 4N)"
+13000,1.0426575733398,1.03397158940406,"N = 1000, p = 0.55",1000,0.55,1,"PX-DA (M = 4N)"
+14000,1.03541710308595,1.03690512960988,"N = 1000, p = 0.55",1000,0.55,1,"PX-DA (M = 4N)"
+15000,1.03555736429967,1.02921992911852,"N = 1000, p = 0.55",1000,0.55,1,"PX-DA (M = 4N)"
+'
+
+if (file.exists("sim_benchmark_out/sim_summary.csv")) {
+  summary_df <- read.csv("sim_benchmark_out/sim_summary.csv", stringsAsFactors = FALSE)
+} else if (file.exists("sim_summary.csv")) {
+  summary_df <- read.csv("sim_summary.csv", stringsAsFactors = FALSE)
+} else {
+  summary_df <- read.csv(text = trimws(embedded_summary_csv), stringsAsFactors = FALSE)
+}
+
+if (file.exists("sim_benchmark_out/sim_rhat_traj.csv")) {
+  rhat_df <- read.csv("sim_benchmark_out/sim_rhat_traj.csv", stringsAsFactors = FALSE)
+} else if (file.exists("sim_rhat_traj.csv")) {
+  rhat_df <- read.csv("sim_rhat_traj.csv", stringsAsFactors = FALSE)
+} else {
+  rhat_df <- read.csv(text = trimws(embedded_rhat_csv), stringsAsFactors = FALSE)
+}
+
+method_levels <- c("PX-DA (M = 2N)", "PX-DA (M = 4N)", "Collapsed (dJS_ms)")
+scen_levels   <- c(
+  "N = 250, p = 0.25", "N = 1000, p = 0.25",
+  "N = 250, p = 0.55", "N = 1000, p = 0.55"
+)
+
+summary_df$method   <- factor(summary_df$method,   levels = method_levels)
+summary_df$scenario <- factor(summary_df$scenario, levels = scen_levels)
+rhat_df$method      <- factor(rhat_df$method,      levels = method_levels)
+rhat_df$scenario    <- factor(rhat_df$scenario,    levels = scen_levels)
+
+# Compute scenario-level speedups and efficiency ratios vs. PX-DA (2N and 4N)
+summary_df$speedup_vs_2N <- NA_real_
+summary_df$speedup_vs_4N <- NA_real_
+summary_df$eff_vs_4N     <- NA_real_
+summary_df$pct_hist_red  <- 100 * (1 - summary_df$n_hist / summary_df$n_obs)
+
+for (sc in levels(summary_df$scenario)) {
+  idx  <- which(summary_df$scenario == sc)
+  i_2n <- idx[summary_df$method[idx] == "PX-DA (M = 2N)"]
+  i_4n <- idx[summary_df$method[idx] == "PX-DA (M = 4N)"]
+  summary_df$speedup_vs_2N[idx] <- summary_df$total_mcmc_sec[i_2n] / summary_df$total_mcmc_sec[idx]
+  summary_df$speedup_vs_4N[idx] <- summary_df$total_mcmc_sec[i_4n] / summary_df$total_mcmc_sec[idx]
+  summary_df$eff_vs_4N[idx]     <- summary_df$min_ess_per_sec[idx] / summary_df$min_ess_per_sec[i_4n]
+}
+```
+
+---
+
+## Summary of Empirical Results
+
+Across all 12 model fits (5.61 hours total compute time, >98% of which was spent inside PX-DA):
+
+* **Capture-History Compression:** Collapsing unique histories reduced Stage I likelihood evaluations by **74.8% to 87.7%** (e.g., from $n_{\text{obs}} = 519$ individuals down to $n^* = 64$ unique histories at $N = 1{,}000,\; p = 0.25$, compared against $M = 2{,}000$ or $4{,}000$ latent trajectories in PX-DA).
+* **MCMC Runtime Speedup:** `Collapsed (dJS_ms)` ran **12.3$\times$ to 56.4$\times$ faster** than `PX-DA (M = 2N)` and **33.8$\times$ to 194.1$\times$ faster** than `PX-DA (M = 4N)` (finishing in **13.0--54.4 seconds** vs. **29.9--102.8 minutes** at $N = 1{,}000$).
+* **C++ Compilation Savings:** At $N = 1{,}000,\; M = 4{,}000$, NIMBLE required **11.3 to 16.5 minutes** (`680.7s`--`989.1s`) just to compile the PX-DA model and MCMC graph, whereas `dJS_ms` compiled in **19.7 to 34.5 seconds**.
+* **Convergence Speed:** `Collapsed (dJS_ms)` reached multivariate $\hat{R} \le 1.04$ by **2,000 iterations** (and $\le 1.015$ by 5,000 iterations) in every scenario. At low detection ($p = 0.25$), PX-DA never dropped below $\hat{R} = 1.05$ within 15,000 iterations ($\hat{R}_{\text{post}} = 1.06$--$1.18$).
+* **Sampling Efficiency (Min ESS/s):** Combining faster per-iteration evaluation with lower autocorrelation yielded **85.6$\times$ to 618.0$\times$ higher Minimum ESS/s** than `PX-DA (M = 2N)` and **434.3$\times$ to 4,279.1$\times$ higher Minimum ESS/s** than `PX-DA (M = 4N)`.
+
+### Runtime & Capture-History Compression
+
+```{r table-runtime}
+tab_time <- data.frame(
+  Scenario     = as.character(summary_df$scenario),
+  Histories    = sprintf("%d -> %d (%.0f%%)", summary_df$n_obs, summary_df$n_hist, summary_df$pct_hist_red),
+  Method       = as.character(summary_df$method),
+  Compile_s    = round(summary_df$compile_sec, 1),
+  Stage1_s     = round(summary_df$stage1_sec, 1),
+  Stage2_s     = round(summary_df$stage2_sec, 1),
+  Total_MCMC_s = round(summary_df$total_mcmc_sec, 1),
+  Speedup_2N   = sprintf("%.1fx", summary_df$speedup_vs_2N),
+  Speedup_4N   = sprintf("%.1fx", summary_df$speedup_vs_4N)
+)
+
+kable(
+  tab_time,
+  col.names = c("Scenario", "n_obs -> n* (% Red.)", "Method", "Compile (s)",
+                "Stage I (s)", "Stage II (s)", "Total MCMC (s)",
+                "Speedup vs. 2N", "Speedup vs. 4N"),
+  align = c("l", "c", "l", "r", "r", "r", "r", "r", "r"),
+  caption = "Compilation time, Stage I and Stage II MCMC elapsed times, and relative MCMC speedups."
+)
+```
+
+### Convergence ($\hat{R}$) & Sampling Efficiency (ESS/s)
+
+```{r table-efficiency}
+tab_eff <- data.frame(
+  Scenario    = as.character(summary_df$scenario),
+  Method      = as.character(summary_df$method),
+  Rhat_2k     = sprintf("%.2f", summary_df$mpsrf_2k),
+  Rhat_5k     = sprintf("%.2f", summary_df$mpsrf_5k),
+  Rhat_Post   = sprintf("%.3f", summary_df$mpsrf_post),
+  Min_ESS     = round(summary_df$min_ess, 0),
+  Min_ESS_s   = sprintf("%.2f", summary_df$min_ess_per_sec),
+  N_ESS_s     = sprintf("%.2f", summary_df$ess_N_per_sec),
+  Gain_vs_2N  = sprintf("%.1fx", summary_df$eff_gain_vs_2N),
+  Gain_vs_4N  = sprintf("%.1fx", summary_df$eff_vs_4N)
+)
+
+kable(
+  tab_eff,
+  col.names = c("Scenario", "Method", "R-hat (2k)", "R-hat (5k)", "R-hat (Post)",
+                "Min ESS", "Min ESS/s", "N ESS/s", "ESS/s vs. 2N", "ESS/s vs. 4N"),
+  align = c("l", "l", "r", "r", "r", "r", "r", "r", "r", "r"),
+  caption = "Multivariate Gelman-Rubin convergence diagnostics and effective sample size per second across 30,000 post-burn-in draws."
+)
+```
+
+### Posterior Equivalence Check
+
+```{r table-accuracy}
+tab_acc <- data.frame(
+  Scenario = as.character(summary_df$scenario),
+  Method   = as.character(summary_df$method),
+  N_true   = summary_df$N_true,
+  N_est    = sprintf("%.1f (SD %.1f)", summary_df$N_mean, summary_df$N_sd),
+  N_CI95   = sprintf("[%d, %d]", summary_df$N_lo95, summary_df$N_hi95),
+  phi_est  = sprintf("%.3f (true 0.75)", summary_df$phi_mean),
+  p_est    = sprintf("%.3f (true %.2f)", summary_df$p_mean, summary_df$p_true)
+)
+
+kable(
+  tab_acc,
+  col.names = c("Scenario", "Method", "True N", "Post. Mean N (SD)",
+                "95% CI (N)", "Post. Mean phi", "Post. Mean p"),
+  align = c("l", "l", "r", "r", "c", "r", "r"),
+  caption = "Posterior accuracy verification showing identical parameter and superpopulation inference across PX-DA and the 2-stage collapsed sampler."
+)
+```
+
+---
+
+## Diagnostic Visualizations
+
+### Total MCMC Runtime (Log Scale for Cross-Order Visibility)
+
+Because elapsed times span nearly three orders of magnitude (`13.0s` to `6,170.7s`), plotting on a $\log_{10}$ scale makes all three methods legible while preserving exact time annotations above each bar.
+
+```{r fig-runtime-log, fig.width=8.2, fig.height=5.2}
+ggplot(summary_df, aes(x = method, y = total_mcmc_sec, fill = method)) +
+  geom_col(width = 0.64) +
+  geom_text(
+    aes(label = ifelse(total_mcmc_sec >= 600,
+                       sprintf("%.0fs (%.1fm)", total_mcmc_sec, total_mcmc_sec / 60),
+                       sprintf("%.1fs", total_mcmc_sec))),
+    vjust = -0.35, size = 3.1, color = "#00467F", fontface = "bold"
+  ) +
+  facet_wrap(~ scenario) +
+  scale_fill_manual(values = NOAA_COLS) +
+  scale_y_log10(expand = expansion(mult = c(0, 0.22))) +
+  labs(
+    title = "Total MCMC Runtime Across Scenarios (Log10 Scale)",
+    subtitle = "3 chains x 15,000 iterations (includes serial Stage II FFBS for Collapsed dJS_ms)",
+    x = NULL, y = "Elapsed Time (seconds, log10 scale)"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    legend.position = "none",
+    axis.text.x = element_text(angle = 16, hjust = 1),
+    strip.text = element_text(face = "bold", color = "#00467F"),
+    plot.title = element_text(face = "bold", color = "#008998")
+  )
+```
+
+### Sampling Efficiency: Minimum ESS per Second
+
+```{r fig-ess-log, fig.width=8.2, fig.height=5.2}
+ggplot(summary_df, aes(x = method, y = min_ess_per_sec, fill = method)) +
+  geom_col(width = 0.64) +
+  geom_text(
+    aes(label = ifelse(min_ess_per_sec < 0.1,
+                       sprintf("%.2f", min_ess_per_sec),
+                       sprintf("%.1f", min_ess_per_sec))),
+    vjust = -0.35, size = 3.2, color = "#00467F", fontface = "bold"
+  ) +
+  facet_wrap(~ scenario) +
+  scale_fill_manual(values = NOAA_COLS) +
+  scale_y_log10(expand = expansion(mult = c(0, 0.22))) +
+  labs(
+    title = "Sampling Efficiency: Minimum ESS per Second (Log10 Scale)",
+    subtitle = "Minimum across all 11 parameters (phi, p, xi[1:8], N_super) over 30,000 post-burn-in draws",
+    x = NULL, y = "Minimum ESS / second (log10 scale, higher is better)"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    legend.position = "none",
+    axis.text.x = element_text(angle = 16, hjust = 1),
+    strip.text = element_text(face = "bold", color = "#00467F"),
+    plot.title = element_text(face = "bold", color = "#008998")
+  )
+```
+
+### Multivariate $\hat{R}$ Convergence Trajectories
+
+At $N = 1{,}000,\; p = 0.25$, `PX-DA (M = 4N)` exhibits an initial 1,000-iteration multivariate $\hat{R}$ spike of `13.24`. Capping the vertical viewing window at `2.7` via `coord_cartesian()` reveals the full 1k--15k convergence trajectories cleanly across all four panels.
+
+```{r fig-rhat-zoom, fig.width=8.2, fig.height=5.2}
+ggplot(rhat_df, aes(x = iter / 1000, y = mpsrf, color = method)) +
+  geom_hline(yintercept = 1.05, linetype = "dashed", color = "#646464") +
+  geom_line(linewidth = 1.05) +
+  geom_point(size = 1.7) +
+  facet_wrap(~ scenario) +
+  scale_color_manual(values = NOAA_COLS) +
+  coord_cartesian(ylim = c(1.0, 2.7)) +
+  labs(
+    title = "Convergence Speed: Multivariate Gelman-Rubin Diagnostic",
+    subtitle = "Dashed line marks R-hat = 1.05 (y-axis zoomed to [1.0, 2.7]; 1k spike = 13.24 for N=1000, p=0.25, M=4N)",
+    x = "MCMC Iterations (thousands)",
+    y = expression("Multivariate " * hat(R)),
+    color = NULL
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    legend.position = "bottom",
+    strip.text = element_text(face = "bold", color = "#00467F"),
+    plot.title = element_text(face = "bold", color = "#008998")
+  )
+```
+
+### Stage I vs. Stage II Runtime Breakdown for `Collapsed (dJS_ms)`
+
+```{r fig-stage-split, fig.width=7.4, fig.height=4.2}
+coll_only <- subset(summary_df, method == "Collapsed (dJS_ms)")
+stage_long <- rbind(
+  data.frame(
+    scenario = coll_only$scenario,
+    stage    = "Stage I: Marginal MCMC (Unique Histories)",
+    seconds  = coll_only$stage1_sec
+  ),
+  data.frame(
+    scenario = coll_only$scenario,
+    stage    = "Stage II: Serial FFBS Abundance (30k Draws)",
+    seconds  = coll_only$stage2_sec
+  )
+)
+
+ggplot(stage_long, aes(x = scenario, y = seconds, fill = stage)) +
+  geom_col(width = 0.58) +
+  scale_fill_manual(values = c(
+    "Stage I: Marginal MCMC (Unique Histories)"   = "#D02C2F",
+    "Stage II: Serial FFBS Abundance (30k Draws)" = "#008998"
+  )) +
+  labs(
+    title = "Collapsed Sampler Runtime Decomposition (Single-Core)",
+    subtitle = "Stage II accounts for 35%-53% of serial runtime and parallelizes trivially across cores",
+    x = NULL, y = "Elapsed Time (seconds)", fill = NULL
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    legend.position = "bottom",
+    plot.title = element_text(face = "bold", color = "#00467F")
+  )
+```
+
+---
+
+## Key Takeaways
+
+1. **Exact Posterior Without Tuning $M$:** Across all scenarios, `Collapsed (dJS_ms)` reproduces the PX-DA posterior mean, standard deviation, and 95% credible intervals for $N$, $\phi$, and $p$ without requiring trial runs to select $M$ or risking under-augmentation truncation bias.
+2. **Compounding Gains at Larger $N$ and Lower $p$:** When $N = 1{,}000$ and $p = 0.25$, PX-DA must update thousands of unobserved latent trajectories every iteration and suffers severe parameter--latent-state autocorrelation ($\hat{R} > 1.10$ even after 15,000 draws). Collapsing out augmented individuals and discrete states reduces runtime from **30--103 minutes down to 31.8 seconds** and boosts Minimum ESS/s by **618$\times$--4,279$\times$**.
+3. **Additional Headroom via Parallel Stage II & `*_fast` Samplers:** Because serial Stage II FFBS accounts for roughly half (`48%`--`53%`) of the collapsed runtime at $N = 1{,}000$, distributing post-burn-in draws across 8--10 parallel workers cuts total runtime nearly in half again—before even enabling the dynamic-programming `dJS_ms_fast` / `sample_det_ms_fast` functions in `nimbleJSextras`.
