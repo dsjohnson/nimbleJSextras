@@ -341,6 +341,15 @@ Full real-world analyses using `nimbleJSextras` are available in the [`examples/
 
 ---
 
+## Hex Logo Inspiration
+
+The centerpiece is a stylized Hawaiian green sea turtle (*Chelonia mydas*), known culturally as *Honu*—a revered symbol of navigation, resilience, and longevity. Development of `nimbleJSextras` was driven directly by statistical challenges in modeling the multi-decade nesting dynamics of Honu at Lalo (French Frigate Shoals) in the Papahānaumokuākea Marine National Monument, managed by the NOAA Fisheries Pacific Islands Fisheries Science Center (PIFSC). 
+
+In the background, the sun rises over a volcanic island ridge, inspired by Lēʻahi (Diamond Head on the island of Oʻahu) and the atoll of Lalo, accompanied by a soaring ʻiwa (Great Frigatebird, *Fregata minor*), traditional guardian and navigator of Pacific voyagers. The turtle’s shell scutes form a multistate Hidden Markov Model (HMM) transition network. The circular nodes represent discrete biological states (e.g., pre-entry, uncaptured/foraging, breeding, and exited/dead), with directional arrows illustrating the Markov transitions. The colored dots represent a binary capture-history Sequence (1 0 1 1 0 1), the fundamental data unit of the model.
+
+
+---
+
 ## Disclaimer
 
 <img src="logo/noaa_fisheries.png" alt="NOAA Fisheries" width="160" />
