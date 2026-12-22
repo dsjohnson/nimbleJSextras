@@ -404,7 +404,7 @@ shell scutes form a multistate Hidden Markov Model (HMM) transition
 network. The circular nodes represent discrete biological states (e.g.,
 pre-entry, uncaptured/foraging, breeding, and exited/dead), with
 directional arrows illustrating the Markov transitions. The colored dots
-represent a binary capture-history Sequence (1 0 1 1 0 1), the
+represent a binary capture-history sequence (1 0 1 1 0 1), the
 fundamental data unit of the model.
 
 ------------------------------------------------------------------------
